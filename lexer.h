@@ -46,7 +46,10 @@ typedef enum : int {
     APOSTROPHE,
     COMMA,
     STOP,
-    EOP
+    EOP,
+
+    INVALID    = -1,
+    INCOMPLETE = -2
 } TokenType;
 
 /**

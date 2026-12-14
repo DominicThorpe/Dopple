@@ -167,23 +167,53 @@ int is_identifier(char* repr) {
 }
 
 /**
- * @brief Checks if a passed representation of a token is a vaid integer constant.
+ * @brief Checks if a passed representation of a token is a vaid integer constant, returns incomplete if followed by
+ * a decimal point.
  * 
  * @param repr The representation to check
- * @return bool
+ * @return int 1 = valid, 0 = incomplete, -1 = invalid
  */
 int is_integer(char* repr) {
-    // Check that a non-empty string was passed
-    const size_t REPR_LEN = strlen(repr);
-    if (REPR_LEN < 1)
-        return false;
+    if (repr[0] == '\0')
+        return INVALID;
 
-    for (size_t i = 0; i < REPR_LEN; i++) {
-        if (!isdigit(repr[i])) 
-            return false;
+    const int LENGTH = strlen(repr);
+    for (size_t i = 0; i < LENGTH; i++) {
+        if (!isdigit((uint8_t) repr[i]))
+            return INVALID;
     }
 
-    return true;
+    return 1;
+}
+
+/**
+ * @brief Checks if a repr string is a valid float such that there is a decimal point and digits after it.
+ * 
+ * @param repr The representation of a token to check.
+ * @return int 1 = valid, 0 = incomplete, -1 = invalid
+ */
+int is_real(char* repr) {
+    printf("'%s'\n", repr);
+    bool found_decimal = false;
+    bool post_decimal = false;
+
+    const int LENGTH = strlen(repr);
+    for (size_t i = 0; i < LENGTH; i++) {
+        if (repr[i] == '.') {
+            if (found_decimal)
+                return INVALID;
+
+            found_decimal = true;
+        }
+        else if (isdigit((uint8_t) repr[i])) {
+            if (found_decimal)
+                post_decimal = true;
+        }
+        else
+            return INVALID;
+    }
+
+    return found_decimal && post_decimal;
 }
 
 /**
@@ -211,7 +241,7 @@ TokenType get_token_type(char* repr) {
         return RIGHT_ARROW;
     else if (strcmp(repr, "==") == 0)
         return DOUBLE_EQUALS;
-    else if (strcmp(repr, "!=") == 0) // Needs to return incomplete on a ! repr
+    else if (strcmp(repr, "!=") == 0)
         return NOT_EQUALS;
     else if (strcmp(repr, "<=") == 0)
         return LEQ;
@@ -229,8 +259,14 @@ TokenType get_token_type(char* repr) {
         return DOUBLE_MINUS;
     else if (is_identifier(repr))
         return IDENTIFIER;
-    else if (is_integer(repr))
+    else if (is_integer(repr) == 1)
         return INTEGER;
+    else if (is_real(repr) == 1)
+        return REAL;
+    else if (strcmp(repr, ".") == 0)
+        return STOP;
+    else if (is_real(repr) == 0)
+        return INCOMPLETE;
     else if (strlen(repr) > 1) // no multi-character match found
         return -1;
 
@@ -251,6 +287,9 @@ TokenType get_token_type(char* repr) {
         case '>': return GREATER;
         case '<': return LESS;
         case '\'': return APOSTROPHE;
+
+        case '!': return INCOMPLETE;
+
         default: break;
     }
 
@@ -276,6 +315,7 @@ void print_tokens(TokenList tokens) {
                 break;
 
             case INTEGER:
+            case REAL:
                 printf("Token at (%04d, %04d) type CONSTANT '%s'\n", t.line, t.col, t.repr);   
                 break;
 
@@ -360,16 +400,16 @@ TokenList* tokenise(FILE* file) {
         repr_index++;
 
         // Check if this repr remains a valid token and continue in the loop if yes
+        // If an incomplete token is found, then keep scanning forward without pushing a new token or backtracking
         TokenType t_type = get_token_type(repr);
-        if (t_type >= 0) {
+        if (t_type != INVALID) {
             col++;
             continue;
         }
-
+        
         // Otherwise, backtrack 1 character and add the previous repr as a token to the vector
-        repr[repr_index - 1] = '\0';                
+        repr[repr_index - 1] = '\0';
         t_type = get_token_type(repr);
-
         if (strlen(repr) > 0) {
             Token new_t = new_token(token_line, token_col, repr, t_type);
             add_token(tokens, new_t);
