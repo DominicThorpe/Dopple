@@ -225,6 +225,10 @@ int is_real(char* repr) {
 TokenType get_token_type(char* repr) {
     if (strcmp(repr, "let") == 0)
         return LET_KEYWORD;
+    if (strcmp(repr, "dif") == 0)
+        return DIF_KEYWORD;
+    if (strcmp(repr, "ndif") == 0)
+        return NDIF_KEYWORD;
     else if (strcmp(repr, "if") == 0)
         return IF_KEYWORD;
     else if (strcmp(repr, "then") == 0)
@@ -320,6 +324,8 @@ void print_tokens(TokenList tokens) {
                 break;
 
             case LET_KEYWORD:
+            case DIF_KEYWORD:
+            case NDIF_KEYWORD:
             case IF_KEYWORD:
             case THEN_KEYWORD:
             case ELSE_KEYWORD:

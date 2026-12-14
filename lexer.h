@@ -14,6 +14,8 @@ typedef enum : int {
     HYPERDUAL,
     CHARACTER,
     STRING,
+    DIF_KEYWORD,
+    NDIF_KEYWORD,
     LET_KEYWORD,
     IF_KEYWORD,
     THEN_KEYWORD,
