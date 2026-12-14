@@ -167,14 +167,92 @@ int is_identifier(char* repr) {
 }
 
 /**
+ * @brief Checks if a passed representation of a token is a vaid integer constant.
+ * 
+ * @param repr The representation to check
+ * @return bool
+ */
+int is_integer(char* repr) {
+    // Check that a non-empty string was passed
+    const size_t REPR_LEN = strlen(repr);
+    if (REPR_LEN < 1)
+        return false;
+
+    for (size_t i = 0; i < REPR_LEN; i++) {
+        if (!isdigit(repr[i])) 
+            return false;
+    }
+
+    return true;
+}
+
+/**
  * @brief Get the token type object
  * 
  * @param repr A string representing the token
  * @return TokenType The type of the token
  */
 TokenType get_token_type(char* repr) {
-    if (is_identifier(repr))
+    if (strcmp(repr, "let") == 0)
+        return LET_KEYWORD;
+    else if (strcmp(repr, "if") == 0)
+        return IF_KEYWORD;
+    else if (strcmp(repr, "then") == 0)
+        return THEN_KEYWORD;
+    else if (strcmp(repr, "else") == 0)
+        return ELSE_KEYWORD;
+    else if (strcmp(repr, "not") == 0)
+        return NOT_KEYWORD;
+    else if (strcmp(repr, "and") == 0)
+        return AND_KEYWORD;
+    else if (strcmp(repr, "or") == 0)
+        return OR_KEYWORD;
+    else if (strcmp(repr, "->") == 0)
+        return RIGHT_ARROW;
+    else if (strcmp(repr, "==") == 0)
+        return DOUBLE_EQUALS;
+    else if (strcmp(repr, "!=") == 0) // Needs to return incomplete on a ! repr
+        return NOT_EQUALS;
+    else if (strcmp(repr, "<=") == 0)
+        return LEQ;
+    else if (strcmp(repr, ">=") == 0)
+        return GEQ;
+    else if (strcmp(repr, "**") == 0)
+        return RIGHT_ARROW;
+    else if (strcmp(repr, "::") == 0)
+        return DOUBLE_COLON;
+    else if (strcmp(repr, "->") == 0)
+        return RIGHT_ARROW;
+    else if (strcmp(repr, "++") == 0)
+        return DOUBLE_PLUS;
+    else if (strcmp(repr, "--") == 0)
+        return DOUBLE_MINUS;
+    else if (is_identifier(repr))
         return IDENTIFIER;
+    else if (is_integer(repr))
+        return INTEGER;
+    else if (strlen(repr) > 1) // no multi-character match found
+        return -1;
+
+    switch (repr[0]) {
+        case ':': return COLON;
+        case '.': return STOP;
+        case '=': return EQUALS;
+        case '(': return OPEN_BRACKET;
+        case ')': return CLOSE_BRACKET;
+        case '[': return OPEN_SQUARE;
+        case ']': return CLOSE_SQUARE;
+        case ',': return COMMA;
+        case '+': return PLUS;
+        case '-': return MINUS;
+        case '*': return STAR;
+        case '/': return SLASH;
+        case '$': return DOLLAR;
+        case '>': return GREATER;
+        case '<': return LESS;
+        case '\'': return APOSTROPHE;
+        default: break;
+    }
 
     // No valid token type found for this repr
     return -1;
@@ -194,7 +272,55 @@ void print_tokens(TokenList tokens) {
                 break;
             
             case IDENTIFIER:
-                printf("Token at (%04d, %04d) identifier '%s'\n", t.line, t.col, t.repr);   
+                printf("Token at (%04d, %04d) type IDENTIFIER '%s'\n", t.line, t.col, t.repr);   
+                break;
+
+            case INTEGER:
+                printf("Token at (%04d, %04d) type CONSTANT '%s'\n", t.line, t.col, t.repr);   
+                break;
+
+            case LET_KEYWORD:
+            case IF_KEYWORD:
+            case THEN_KEYWORD:
+            case ELSE_KEYWORD:
+            case NOT_KEYWORD:
+            case AND_KEYWORD:
+            case OR_KEYWORD:
+                printf("Token at (%04d, %04d) type KEYWORD '%s'\n", t.line, t.col, t.repr);
+                break;
+
+            case OPEN_BRACKET:
+            case CLOSE_BRACKET:
+            case OPEN_SQUARE:
+            case CLOSE_SQUARE:
+                printf("Token at (%04d, %04d) type BRACKET '%s'\n", t.line, t.col, t.repr);
+                break;
+
+            case LESS:
+            case LEQ:
+            case GREATER:
+            case GEQ:
+            case DOUBLE_EQUALS:
+            case EQUALS:
+            case PLUS:
+            case COLON:
+            case MINUS:
+            case DOUBLE_COLON:
+            case STAR:
+            case RIGHT_ARROW:
+            case SLASH:
+            case NOT_EQUALS:
+            case APOSTROPHE:
+                printf("Token at (%04d, %04d) type OPERATOR '%s'\n", t.line, t.col, t.repr);
+                break;
+
+            case DOUBLE_PLUS:
+            case DOUBLE_MINUS:
+            case DOUBLE_STAR:
+            case DOLLAR:
+            case COMMA:
+            case STOP:
+                printf("Token at (%04d, %04d) type MISC '%s'\n", t.line, t.col, t.repr);
                 break;
             
             default:
