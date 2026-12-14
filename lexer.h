@@ -2,6 +2,7 @@
 #define LEXER_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 typedef enum {
     IDENTIFIER,
@@ -55,6 +56,6 @@ TokenList* new_token_list(int64_t token);
 void add_token(TokenList* tokens, Token token);
 Token pop_token(TokenList* tokens);
 Token peek_token(TokenList tokens, uint64_t n);
-// TokenList* tokenise(char* input_file_name);
+TokenList* tokenise(FILE* file);
 
 #endif
