@@ -1,23 +1,26 @@
 #include "lexer.h"
 
+#include <stdlib.h>
 #include <stdio.h>
 
-int main() {
-    TokenList* tokens = new_token_list(-1);
-    printf("Buffer size: %ld, pos: %ld\n", tokens->buffer_size, tokens->pos);
-
-    Token token = { 0, 0, 6, "token\0", IDENTIFIER };
-    add_token(tokens, token);
-    printf("Buffer size: %ld, pos: %ld\n", tokens->buffer_size, tokens->pos);
-
-    Token _ = pop_token(tokens);
-    printf("Buffer size: %ld, pos: %ld\n", tokens->buffer_size, tokens->pos);
-
-    for (size_t i = 0; i < 2000; i++) {
-        add_token(tokens, token);
+int main(int argc, char *argv[]) {
+    if (argc <= 1) {
+        fprintf(stderr, "Expected 1 positional argument: filename!\n");
+        exit(-1);
     }
-    
-    printf("Buffer size: %ld, pos: %ld\n", tokens->buffer_size, tokens->pos);
+
+    // Open the file for compilation
+    char* filename = argv[1];
+    FILE* file = fopen(filename, "r");
+    if (file == NULL) {
+        fprintf(stderr, "Could not open file %s\n", filename);
+        exit(-1);
+    }
+
+    TokenList* tokens = tokenise(file);
+
+    fclose(file);
+    print_tokens(*tokens);
 
     return 1;
 }

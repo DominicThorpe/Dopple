@@ -2,11 +2,18 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
+#include <ctype.h>
 
 /**
  * @brief Defines the default number of tokens that can be held by a `TokenList` before any resizing.
  */
 #define DEFAULT_TOKEN_LIST_LENGTH 1024
+
+/**
+ * @brief Defines the maximum length a token can be including null-terminator.
+ */
+#define MAX_TOKEN_LENGTH 128
 
 /**
  * @brief Creates a new token list (a dynamically-sized array) and returns a pointer to it.
@@ -102,4 +109,170 @@ Token peek_token(TokenList tokens, uint64_t n) {
     }
 
     return tokens.elems[tokens.pos + n];
+}
+
+/**
+ * @brief Creates a new token struct from the given parameters and auto-calculates the length of the representation. 
+ * 
+ * @param line The 1-indexed line on which the token starts
+ * @param col The 1-indexed column in which the token starts
+ * @param repr A string representing the token
+ * @param t The type of the token
+ * @return Token A Token object representing the token
+ * 
+ * @warning May fail if enough memory cannot be allocated for representation string.
+ */
+Token new_token(uint32_t line, uint32_t col, char* repr, TokenType t) {
+    Token token = { line, col, strlen(repr), NULL, t };
+
+    token.repr = (char*) malloc(sizeof(char) * token.length + 1);
+    if (token.repr == NULL) {
+        fprintf(
+            stderr, "Could not allocate enough memory for token allocation '%s' on line %d, col %d\n",
+            token.repr, token.line, token.col
+        );
+        exit(-1);
+    }
+
+    memcpy(token.repr, repr, token.length + 1);
+
+    return token;
+}
+
+/**
+ * @brief Checks that the given string is a valid identifier such that the first character is alphabetic or an underscore and
+ * subsequent characters are all alphanumeric or underscores.
+ * 
+ * @param repr The representation to check
+ * @return `int` -  True if the representation is a valid identifier, otherwise false
+ */
+int is_identifier(char* repr) {
+    // Check that a non-empty string was passed
+    const size_t REPR_LEN = strlen(repr);
+    if (REPR_LEN < 1)
+        return false;
+
+    // Check that the first character is a-z, A-Z, or an underscore
+    if (!(isalpha(repr[0]) || repr[0] == '_'))
+        return false;
+
+    // Check the remaining characters (if any) are a-z, A-Z, 0-9, or an underscore
+    for (size_t i = 1; i < REPR_LEN; i++) {
+        if (!(isalpha(repr[i]) || isdigit(repr[i]) || repr[i] == '_')) 
+            return false;
+    }
+
+    // All above checks passed, so identifier is valid
+    return true;
+}
+
+/**
+ * @brief Get the token type object
+ * 
+ * @param repr A string representing the token
+ * @return TokenType The type of the token
+ */
+TokenType get_token_type(char* repr) {
+    if (is_identifier(repr))
+        return IDENTIFIER;
+
+    // No valid token type found for this repr
+    return -1;
+}
+
+/**
+ * @brief Prints a sentence with the key information of every token in the token list
+ * 
+ * @param tokens A list of tokens to print the info of
+ */
+void print_tokens(TokenList tokens) {
+    for (size_t i = 0; i < tokens.length; i++) {
+        const Token t = tokens.elems[i];
+        switch (t.token_type) {
+            case EOP:
+                printf("Token at (%04d, %04d) EOP\n", t.line, t.col);   
+                break;
+            
+            case IDENTIFIER:
+                printf("Token at (%04d, %04d) identifier '%s'\n", t.line, t.col, t.repr);   
+                break;
+            
+            default:
+                printf("Token at (%04d, %04d) type UNKNOWN '%s'\n", t.line, t.col, t.repr);
+                break;
+        }
+    }
+}
+
+/**
+ * @brief Tokenises the contents of a given file and returns a list of tokens
+ * 
+ * @param file Pointer to the file to tokenise
+ * @return TokenList* Vector of tokens found in the file
+ */
+TokenList* tokenise(FILE* file) {
+    // Initialise variables
+    uint32_t line = 1,  token_line = 1;
+    uint32_t col = 1,   token_col = 1;
+    char* repr = malloc(sizeof(char) * MAX_TOKEN_LENGTH);
+    size_t repr_index = 0;
+
+    TokenList* tokens = new_token_list(-1);
+
+    // Scan each character in the file and tokenise it with a maximum munch approach
+    int c;
+    while ((c = fgetc(file)) != EOF) {
+        // Update the line and col for the next token if no token in progress
+        if (repr_index == 0) {
+            token_line = line;
+            token_col = col;
+        }
+
+        // Append this character to the repr string
+        repr[repr_index] = c;
+        repr[repr_index + 1] = '\0';
+        repr_index++;
+
+        // Check if this repr remains a valid token and continue in the loop if yes
+        TokenType t_type = get_token_type(repr);
+        if (t_type >= 0) {
+            col++;
+            continue;
+        }
+
+        // Otherwise, backtrack 1 character and add the previous repr as a token to the vector
+        repr[repr_index - 1] = '\0';                
+        t_type = get_token_type(repr);
+
+        if (strlen(repr) > 0) {
+            Token new_t = new_token(token_line, token_col, repr, t_type);
+            add_token(tokens, new_t);
+        }
+
+        // If the new character is a space, ignore, else reset the repr buffer and start a new token
+        if (isspace(c)) {
+            repr[0] = '\0';
+            repr_index = 0;
+        } else {
+            repr[0] = c;
+            repr[1] = '\0';
+            repr_index = 1;
+        } 
+
+        // Handle newline if necessary and increment column counter
+        if (c == '\n') {
+            line++;
+            col = 1;
+        } else {
+            col++;
+        }
+    }
+
+    // At the end of the file add an EOP (End of Program) token to terminate
+    char* eop_repr = malloc(1);
+    eop_repr[0] = '\0';
+    Token eop_token = new_token(line, col, eop_repr, EOP);
+    add_token(tokens, eop_token);
+
+    return tokens;
 }

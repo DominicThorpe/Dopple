@@ -4,7 +4,10 @@
 #include <stdint.h>
 #include <stdio.h>
 
-typedef enum {
+/**
+ * @brief Enumerates all the various types of token currently expected in the language.
+ */
+typedef enum : int {
     IDENTIFIER,
     LET_KEYWORD,
     IF_KEYWORD,
@@ -34,9 +37,14 @@ typedef enum {
     DOLLAR,
     APOSTROPHE,
     COMMA,
-    STOP
+    STOP,
+    EOP
 } TokenType;
 
+/**
+ * @brief Encodes positional information about each token and its type.
+ * @related TokenType
+ */
 typedef struct {
     uint32_t line;
     uint32_t col;
@@ -45,6 +53,9 @@ typedef struct {
     TokenType token_type;
 } Token;
 
+/**
+ * @brief A dynamically-sized vector of tokens used during tokenisations which can also function as a queue.
+ */
 typedef struct {
     uint64_t buffer_size;
     uint64_t length;
@@ -56,6 +67,8 @@ TokenList* new_token_list(int64_t token);
 void add_token(TokenList* tokens, Token token);
 Token pop_token(TokenList* tokens);
 Token peek_token(TokenList tokens, uint64_t n);
+Token new_token(uint32_t line, uint32_t col, char* repr, TokenType t);
+void print_tokens(TokenList tokens);
 TokenList* tokenise(FILE* file);
 
 #endif
