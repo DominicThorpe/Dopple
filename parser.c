@@ -13,7 +13,8 @@ struct binding_powers {
 };
 
 /**
- * @brief Contains the binding powers of the hitherto implemented operations.
+ * @brief Contains the binding powers of the hitherto implemented operations s.t. lower numbers
+ * come higher in the parse tree.
  */
 static const struct binding_powers binding_table[14] = {
     [OR_PO]    = {1, 2},
@@ -383,6 +384,12 @@ ParseNode* parse_literal(Token token) {
     return node;
 }
 
+/**
+ * @brief Get the parser op object from the given token type
+ * 
+ * @param token The token to convert to a ParserOperation
+ * @return ParserOperation 
+ */
 ParserOperation get_parser_op(Token token) {
     switch (token.token_type){
         case PLUS: return ADD_PO;
@@ -405,6 +412,14 @@ ParserOperation get_parser_op(Token token) {
     }
 }
 
+/**
+ * @brief Creates a new ParseNode based on the operation and arguments given for a binary operation
+ * 
+ * @param op The operation being used
+ * @param lhs The expression of the left argument of the operation
+ * @param rhs The expression of the right argument of the operation
+ * @return ParseNode* ParseNode* The resulting node
+ */
 ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs) {
     ParseTraits traits;
     traits.binary_left = lhs;
@@ -423,6 +438,16 @@ ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs
     return new_node;
 }
 
+/**
+ * @brief Creates a new ParseNode based on the operation and argument given for a unary operation
+ * 
+ * @param t The token representing the unary operation
+ * @param op The ParserOperation representing the unary operation
+ * @param arg The expression passed an an argument to the operation
+ * @return ParseNode* The resulting node
+ * 
+ * @todo Maybe merge the `t` and `arg` params and handle them inside the function?
+ */
 ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
     ParseTraits traits;
     traits.unary_arg = arg;
@@ -440,9 +465,19 @@ ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
     return new_node;
 }
 
+/**
+ * @brief Uses pratt parsing to parse expressions
+ * 
+ * @param tokens The stream of tokens to parse which is modified as a side-effect
+ * @param min_bp The minimum binding power which is a recursive parameter initially 0
+ * @return ParseNode* Pointer to the head node of the resulting expression
+ * 
+ * @warning Will crash the program if an invalid expression is found
+ */
 ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
     Token next = pop_token(tokens);
 
+    // Handle the special cases of prefix operators and parentheses
     ParseNode* lhs;
     if (next.token_type == OPEN_BRACKET) {
         lhs = parse_expr(tokens, 0);
@@ -456,10 +491,10 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
         lhs = parse_literal(next);
     }
 
+    // Run the main body of the pratt parser
     while (true) {
         next = peek_token(*tokens, 1);
         int op = get_parser_op(next);
-        printf("OP: %d\n", op);
         if (op < 0) 
             break;
 
@@ -484,7 +519,6 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
  */
 ParseNode* parse(TokenList* tokens) {
     const Token NEXT_TOKEN = peek_token(*tokens, 1);
-    printf("Here %d: %s\n", NEXT_TOKEN.token_type, NEXT_TOKEN.repr);
     switch (NEXT_TOKEN.token_type) {
         case LET_KEYWORD:
             return parse_assignment(tokens);
