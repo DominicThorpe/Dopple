@@ -5,6 +5,25 @@
 #include <string.h>
 
 /**
+ * @brief Represents the binding power of a binary operation such as +, -, or *.
+ */
+struct binding_powers {
+    uint16_t left;
+    uint16_t right;
+};
+
+/**
+ * @brief Contains the binding powers of the hitherto implemented operations.
+ */
+static const struct binding_powers binding_table[5] = {
+    [ADD_PO] = {1, 2},
+    [SUB_PO] = {1, 2},
+    [MUL_PO] = {3, 4},
+    [DIV_PO] = {3, 4},
+    [POWER_PO] = {5, 6}
+};
+
+/**
  * @brief Copies a string literal into a heap object and exits on malloc failure
  * 
  * @param str The string to copy
@@ -82,6 +101,17 @@ char* get_type_str(ParseType t) {
     }
 }
 
+char* get_op_str(ParserOperation op) {
+    switch (op) {
+        case ADD_PO: return "+";
+        case SUB_PO: return "-";
+        case MUL_PO: return "*";
+        case DIV_PO: return "/";
+        case POWER_PO: return "**";
+        default: "UNKNOWN";
+    }
+}
+
 /**
  * @brief Recursively prints a given parse tree
  * 
@@ -98,6 +128,12 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             printf("ASSIGN %s :: %s = \n", tree.traits.var_name, get_type_str(*tree.traits.assignment_type));
             print_parse_tree(*tree.traits.assignment_expr, depth + 1);
             print_parse_tree(*tree.traits.assignment_cont, depth + 1);
+            break;
+
+        case OPERATION_N:
+            printf("OP: %s\n", get_op_str(tree.traits.binary_op));
+            print_parse_tree(*tree.traits.binary_left, depth + 1);
+            print_parse_tree(*tree.traits.binary_right, depth + 1);
             break;
 
         case CONDITIONAL_N:
@@ -241,9 +277,12 @@ ParseType* parse_type(TokenList* tokens) {
  * @return ParseNode* Ptr to the parse node representing the assignment.
  * 
  * @warning Will exit the program if a syntax error is found.
- * @todo Maybe make this function consume the let token as well?
  */
-ParseNode* parse_assignment(TokenList* tokens, Token let_token) {
+ParseNode* parse_assignment(TokenList* tokens) {
+    // Pop the let token
+    const Token LET_TOKEN = pop_token(tokens);
+    assert_token_type(LET_TOKEN, LET_KEYWORD);
+
     const Token IDENTIFIER_TOKEN = pop_token(tokens);
     assert_token_type(IDENTIFIER_TOKEN, IDENTIFIER);
 
@@ -270,8 +309,8 @@ ParseNode* parse_assignment(TokenList* tokens, Token let_token) {
     traits.assignment_cont = continuation;
 
     ParseNode* node = (ParseNode*) malloc(sizeof(*node));
-    node->start_line = let_token.line;
-    node->start_col = let_token.col;
+    node->start_line = LET_TOKEN.line;
+    node->start_col = LET_TOKEN.col;
     node->end_line = continuation->end_line;
     node->end_col = continuation->end_col;
     node->node_type = ASSIGNMENT_N;
@@ -321,6 +360,55 @@ ParseNode* parse_literal(Token token) {
     return node;
 }
 
+ParserOperation get_parser_op(Token token) {
+    switch (token.token_type){
+        case PLUS: return ADD_PO;
+        case MINUS: return SUB_PO;
+        case STAR: return MUL_PO;
+        case SLASH: return DIV_PO;
+        case DOUBLE_STAR: return POWER_PO;     
+        default:
+            printf("Unknown op: %d\n", token.token_type); 
+            return UNKNOWN_PO;
+    }
+}
+
+ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
+    Token next = pop_token(tokens);
+    ParseNode* lhs = parse_literal(next);
+
+    while (true) {
+        next = peek_token(*tokens, 1);
+        int op = get_parser_op(next);
+        printf("OP: %d\n", op);
+        if (op < 0) 
+            break;
+
+        struct binding_powers bp = binding_table[op];
+        if (bp.left < min_bp)
+            break;
+        else
+            pop_token(tokens);
+
+        ParseNode* rhs = parse_expr(tokens, bp.right);
+        ParseTraits traits;
+        traits.binary_left = lhs;
+        traits.binary_right = rhs;
+        traits.binary_op = op;
+
+        lhs = (ParseNode*) malloc(sizeof(ParseNode));
+        lhs->node_type = OPERATION_N;
+        lhs->type = rhs->type;
+        lhs->start_line = lhs->start_line;
+        lhs->start_col = lhs->start_col;
+        lhs->end_col = rhs->end_col;
+        lhs->end_line = rhs->end_line;
+        lhs->traits = traits;
+    }
+
+    return lhs;
+}
+
 /**
  * @brief The main entry point for parsing a program or a given expression from a list of tokens.
  * 
@@ -328,14 +416,14 @@ ParseNode* parse_literal(Token token) {
  * @return ParseNode* The root node of the produced parse tree.
  */
 ParseNode* parse(TokenList* tokens) {
-    const Token NEXT_TOKEN = pop_token(tokens);
+    const Token NEXT_TOKEN = peek_token(*tokens, 1);
     switch (NEXT_TOKEN.token_type) {
         case LET_KEYWORD:
-            return parse_assignment(tokens, NEXT_TOKEN);
+            return parse_assignment(tokens);
 
         case INTEGER:
         case REAL:
-            return parse_literal(NEXT_TOKEN);
+            return parse_expr(tokens, 0);
         
         default:
             fprintf(

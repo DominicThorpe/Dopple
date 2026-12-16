@@ -55,7 +55,7 @@ struct ParseType {
 /**
  * @brief The operations available in the parser
  */
-typedef enum {
+typedef enum : int {
     ADD_PO,
     SUB_PO,
     MUL_PO,
@@ -70,7 +70,8 @@ typedef enum {
     AND_PO,
     OR_PO,
     NOT_PO,
-    DESTRUCT_PO
+    DESTRUCT_PO,
+    UNKNOWN_PO = -1
 } ParserOperation;
 
 /**
