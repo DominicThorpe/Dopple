@@ -44,7 +44,6 @@ typedef enum : int {
     STAR,
     DOUBLE_STAR,
     SLASH,
-    DOLLAR,
     APOSTROPHE,
     COMMA,
     STOP,

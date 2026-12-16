@@ -283,7 +283,6 @@ TokenType get_token_type(char* repr) {
         case '-': return MINUS;
         case '*': return STAR;
         case '/': return SLASH;
-        case '$': return DOLLAR;
         case '>': return GREATER;
         case '<': return LESS;
         case '\'': return APOSTROPHE;
@@ -359,7 +358,6 @@ void print_tokens(TokenList tokens) {
             case DOUBLE_PLUS:
             case DOUBLE_MINUS:
             case DOUBLE_STAR:
-            case DOLLAR:
             case COMMA:
             case STOP:
                 printf("Token at (%04d, %04d) type MISC '%s'\n", t.line, t.col, t.repr);
