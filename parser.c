@@ -16,7 +16,7 @@ struct binding_powers {
  * @brief Contains the binding powers of the hitherto implemented operations s.t. lower numbers
  * come higher in the parse tree.
  */
-static const struct binding_powers binding_table[14] = {
+static const struct binding_powers binding_table[16] = {
     [OR_PO]    = {1, 2},
     [AND_PO]   = {3, 4},
     [EQ_PO]    = {5, 6},
@@ -31,6 +31,7 @@ static const struct binding_powers binding_table[14] = {
     [DIV_PO]   = {11, 12},
     [POWER_PO] = {13, 14}, // power is right-associative
     [NOT_PO]   = {-1, 15},
+    [CONDITIONAL_PO] = {-1, 15}
 };
 
 /**
@@ -127,6 +128,7 @@ char* get_op_str(ParserOperation op) {
         case MUL_PO: return "*";
         case DIV_PO: return "/";
         case POWER_PO: return "**";
+        case CONDITIONAL_PO: return "IF";
         default: "UNKNOWN";
     }
 }
@@ -161,7 +163,7 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             break;
 
         case CONDITIONAL_N:
-            printf("CONDITIONAL:\n");
+            printf("IF:\n");
             print_parse_tree(*tree.traits.condition, depth + 1);
             print_parse_tree(*tree.traits.true_value, depth + 1);
             print_parse_tree(*tree.traits.false_value, depth + 1);
@@ -406,9 +408,8 @@ ParserOperation get_parser_op(Token token) {
         case LEQ: return LTE_PO;
         case GEQ: return GTE_PO;
         case NOT_KEYWORD: return NOT_PO;
-        default:
-            printf("Unknown op: %d\n", token.token_type); 
-            return UNKNOWN_PO;
+        case IF_KEYWORD: return CONDITIONAL_PO;
+        default: return UNKNOWN_PO;
     }
 }
 
@@ -466,6 +467,41 @@ ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
 }
 
 /**
+ * @brief Creates a new ParseNode to represent a conditional operation
+ * 
+ * @param tokens The stream of tokens to parse which is modified as a side-effect
+ * @param t The original if token used to locate this node
+ * @return ParseNode* 
+ */
+ParseNode* parse_conditional(TokenList* tokens, Token t) {
+    ParseNode* condition = parse_expr(tokens, 0);
+
+    Token next = pop_token(tokens);
+    assert_token_type(next, THEN_KEYWORD);
+    ParseNode* true_branch = parse_expr(tokens, 0);
+
+    next = pop_token(tokens);
+    assert_token_type(next, ELSE_KEYWORD);
+    ParseNode* false_branch = parse_expr(tokens, 0);
+
+    ParseTraits traits;
+    traits.condition = condition;
+    traits.true_value = true_branch;
+    traits.false_value = false_branch;
+
+    ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
+    new_node->node_type = CONDITIONAL_N;
+    new_node->type = true_branch->type;
+    new_node->start_line = t.line;
+    new_node->start_col = t.col;
+    new_node->end_col = false_branch->end_col;
+    new_node->end_line = false_branch->end_line;
+    new_node->traits = traits;
+
+    return new_node;
+}
+
+/**
  * @brief Uses pratt parsing to parse expressions
  * 
  * @param tokens The stream of tokens to parse which is modified as a side-effect
@@ -487,6 +523,8 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
         int op = get_parser_op(next);
         lhs = parse_expr(tokens, binding_table[op].right);
         lhs = new_unary_op_node(next, op, lhs);
+    } else if (next.token_type == IF_KEYWORD) {
+        lhs = parse_conditional(tokens, next);
     } else {
         lhs = parse_literal(next);
     }
@@ -527,6 +565,7 @@ ParseNode* parse(TokenList* tokens) {
         case REAL:
         case OPEN_BRACKET:
         case NOT_KEYWORD:
+        case IF_KEYWORD:
             return parse_expr(tokens, 0);
         
         default:

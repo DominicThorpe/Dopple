@@ -72,6 +72,7 @@ typedef enum : int {
     OR_PO,
     NOT_PO,
     DESTRUCT_PO,
+    CONDITIONAL_PO,
     UNKNOWN_PO = -1
 } ParserOperation;
 
@@ -161,6 +162,7 @@ struct ParseNode {
     ParseType type;
 };
 
+ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp);
 ParseNode* parse(TokenList* tokens);
 void print_parse_tree(ParseNode tree, size_t depth);
 
