@@ -1,4 +1,5 @@
 #include "lexer.h"
+#include "parser.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -18,9 +19,10 @@ int main(int argc, char *argv[]) {
     }
 
     TokenList* tokens = tokenise(file);
+    ParseNode* node = parse(tokens);
 
     fclose(file);
-    print_tokens(*tokens);
+    print_parse_tree(*node, 0);
 
     return 1;
 }

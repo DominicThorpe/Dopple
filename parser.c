@@ -1,0 +1,347 @@
+#include "parser.h"
+
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+/**
+ * @brief Copies a string literal into a heap object and exits on malloc failure
+ * 
+ * @param str The string to copy
+ * @return char* The heap object
+ */
+char* copy_string(char* str) {
+    char* result = malloc(strlen(str) + 1);
+    if (result == NULL) {
+        fprintf(stderr, "Could not allocate string!\n");
+        exit(-1);
+    }
+
+    strcpy(result, str);
+    return result;
+}
+
+/**
+ * @brief Stringify the representation of the given type
+ * 
+ * @param t The type to stringify
+ * @return char* The resulting string representation of the type
+ */
+char* get_type_str(ParseType t) {
+    switch (t.base) {
+        case FUNCTION_T: {
+            char* param = get_type_str(*t.param_type);
+            char* child = get_type_str(*t.child);
+
+            size_t length = strlen(param) + strlen(child) + 5;
+            char* result = malloc(length);
+            if (result == NULL) {
+                fprintf(stderr, "Could not allocate memory for FUNCTION type!\n");
+                exit(EXIT_FAILURE);
+            }
+
+            snprintf(result, length, "%s -> %s", param, child);
+
+            free(param);
+            free(child);
+            return result;
+        }
+        
+        case INTEGER_T:
+            return copy_string("int");
+
+        case REAL_T:
+            return copy_string("real");
+
+        case HYPER_T:
+            return copy_string("hyper");
+
+        case CHAR_T:
+            return copy_string("char");
+
+        case VOID_T:
+            return copy_string("void");
+
+        case ARRAY_T: {
+            char* child = get_type_str(*t.child);
+            size_t length = strlen(child) + 3;
+            char* result = malloc(length);
+            if (result == NULL) {
+                fprintf(stderr, "Could not allocate memory for ARRAY type!\n");
+                exit(-1);
+            }
+
+            snprintf(result, length, "[%s]", child);
+
+            free(child);
+            return result;
+        }
+
+        default:
+            return copy_string("UNKNOWN TYPE");
+    }
+}
+
+/**
+ * @brief Recursively prints a given parse tree
+ * 
+ * @param tree The node of the parse tree to print
+ * @param depth Levels of indentation to print with
+ */
+void print_parse_tree(ParseNode tree, size_t depth) {
+    for (size_t i = 0; i < depth; i++) {
+        printf("  ");
+    }
+    
+    switch (tree.node_type) {
+        case ASSIGNMENT_N:
+            printf("ASSIGN %s :: %s = \n", tree.traits.var_name, get_type_str(*tree.traits.assignment_type));
+            print_parse_tree(*tree.traits.assignment_expr, depth + 1);
+            print_parse_tree(*tree.traits.assignment_cont, depth + 1);
+            break;
+
+        case CONDITIONAL_N:
+            printf("CONDITIONAL:\n");
+            print_parse_tree(*tree.traits.condition, depth + 1);
+            print_parse_tree(*tree.traits.true_value, depth + 1);
+            print_parse_tree(*tree.traits.false_value, depth + 1);
+            break;
+
+        case APPLICATION_N:
+            printf("FUNCTION APPLICATION:\n");
+            print_parse_tree(*tree.traits.applicand_expr, depth + 1);
+            print_parse_tree(*tree.traits.applicant_expr, depth + 1);
+            break;
+
+        case INTEGER_N:
+            printf("INT %ld\n", tree.traits.int_atom);
+            break;
+
+        case FLOAT_N:
+            printf("REAL %lf\n", tree.traits.real_atom);
+            break;
+
+        case IDENTIFIER_N:
+            printf("IDENTIFIER %s\n", tree.traits.identifier);
+            break;
+        
+        default:
+            printf("UNKNOWN NODE TYPE %d!\n", tree.node_type);
+            break;
+    }
+}
+
+/**
+ * @brief Checks if two type are structurally equal, including of the recursive fields
+ * 
+ * @param l Left side of the equality
+ * @param r Right side of the equality
+ * @return true = equality found
+ * @return false = inequality found
+ */
+bool assert_type_eq(ParseType l, ParseType r) {
+    if (l.base != r.base)
+        return false;
+
+    if (!(l.child && r.child && assert_type_eq(*l.child, *r.child)))
+        return false;
+
+    if (!(l.param_type && r.param_type && assert_type_eq(*l.param_type, *r.param_type)))
+        return false;
+
+    return true;
+}
+
+/**
+ * @brief Checks that the type of a token matches a given type and exits the program if not
+ * 
+ * @param token The token whose type needs checking
+ * @param type The type to check against
+ */
+void assert_token_type(Token token, TokenType type) {
+    if (token.token_type == type)
+        return;
+
+    fprintf(
+        stderr, "Token %s on line %d, col %d is not of the correct type, expected %d!\n", 
+        token.repr, token.line, token.col,
+        type
+    );
+    exit(-1);
+}
+
+/**
+ * @brief Parses a type from a stream of tokens
+ * 
+ * @param tokens The stream of tokens prefixed with the type to be parsed - is modified as a side-effect
+ * @return ParseType* Ptr to a struct representing the type recursively
+ * 
+ * @warning Will exit the program if a syntax error is found.
+ */
+ParseType* parse_type(TokenList* tokens) {
+    Token next_token = pop_token(tokens);
+
+    // Get the type, which could be a parameter
+    assert_token_type(next_token, IDENTIFIER);
+    ParseTypeBase base = VOID_T;
+    if (strcmp(next_token.repr, "int") == 0)
+        base = INTEGER_T;
+    else if (strcmp(next_token.repr, "real") == 0)
+        base = REAL_T;
+    else if (strcmp(next_token.repr, "dual") == 0)
+        base = HYPER_T;
+    else if (strcmp(next_token.repr, "void") == 0)
+        base = VOID_T;
+    else {
+        fprintf(stderr, "Found invalid base type '%s' on line %d, col %d!", next_token.repr, next_token.line, next_token.col);
+        exit(-1);
+    }
+ 
+    ParseType* base_type = (ParseType*) malloc(sizeof(*base_type));
+    base_type->base = base;
+    base_type->start_line = next_token.line, 
+    base_type->start_col = next_token.col,
+    base_type->end_line = next_token.line, 
+    base_type->end_col = next_token.col + next_token.length;
+    
+    // This is not a function signature
+    next_token = peek_token(*tokens, 1);
+    if (next_token.token_type != IDENTIFIER)
+        return base_type;
+
+    next_token = pop_token(tokens);
+    assert_token_type(next_token, IDENTIFIER);
+    char* param_id = next_token.repr;
+
+    next_token = pop_token(tokens);
+    assert_token_type(next_token, RIGHT_ARROW);
+
+    // This is a function signature
+    ParseType* child = parse_type(tokens);
+    ParseType* type = (ParseType*) malloc(sizeof(ParseType));
+    type->base = FUNCTION_T; 
+    type->param_type = base_type;
+    type->child = child;
+    type->param_name = param_id;
+    type->start_line = next_token.line;
+    type->start_col = next_token.col;
+    type->end_line = child->end_line; 
+    type->end_col = child->end_col;
+
+    return type;
+}
+
+/**
+ * @brief Parses an assignment of the form `ASSIGNMENT := let <IDENTIFIER> :: <TYPE> = <EXPRESSION> . <EXPRESSION>`
+ * and returns a ParseNode representing that assignment.
+ * 
+ * @param tokens A stream of tokens represeting the program which starts with the tokens of the assignment and which
+ * is modified by the function.
+ * @param let_token The first token of the assignment which is popped outside the function.
+ * @return ParseNode* Ptr to the parse node representing the assignment.
+ * 
+ * @warning Will exit the program if a syntax error is found.
+ * @todo Maybe make this function consume the let token as well?
+ */
+ParseNode* parse_assignment(TokenList* tokens, Token let_token) {
+    const Token IDENTIFIER_TOKEN = pop_token(tokens);
+    assert_token_type(IDENTIFIER_TOKEN, IDENTIFIER);
+
+    const Token TYPE_MARKER = pop_token(tokens);
+    assert_token_type(TYPE_MARKER, DOUBLE_COLON);
+
+    ParseType* signature = parse_type(tokens);
+
+    const Token EQUALS_OP = pop_token(tokens);
+    assert_token_type(EQUALS_OP, EQUALS);
+    
+    ParseNode* expression = parse(tokens);
+
+    const Token DOT_TOKEN = pop_token(tokens);
+    assert_token_type(DOT_TOKEN, STOP);
+
+    ParseNode* continuation = parse(tokens);
+    assert_type_eq(*signature, continuation->type);
+
+    ParseTraits traits;
+    traits.var_name = IDENTIFIER_TOKEN.repr;
+    traits.assignment_type = signature;
+    traits.assignment_expr = expression;
+    traits.assignment_cont = continuation;
+
+    ParseNode* node = (ParseNode*) malloc(sizeof(*node));
+    node->start_line = let_token.line;
+    node->start_col = let_token.col;
+    node->end_line = continuation->end_line;
+    node->end_col = continuation->end_col;
+    node->node_type = ASSIGNMENT_N;
+    node->type = *signature;
+    node->traits = traits;
+
+    return node;
+}
+
+/**
+ * @brief Takes a token which should represent a literal and then return a ptr to a parse node representing it.
+ * 
+ * @param token The token representing the literal
+ * @return ParseNode* A ptr to the node representing the literal
+ * 
+ * @warning Will terminate the program if a non-literal token is found
+ */
+ParseNode* parse_literal(Token token) {
+    // Figure out what kind of literal this is and extract its value
+    ParseTraits traits;
+    ParseTypeBase base;
+    char* ENDPTR = token.repr + token.length - 1;
+    if (token.token_type == INTEGER) {
+        traits.int_atom = strtol(token.repr, &ENDPTR, 10);
+        base = INTEGER_T;
+    } else if (token.token_type == REAL) {
+        traits.real_atom = strtod(token.repr, &ENDPTR);
+        base = REAL_T;
+    } else {
+        fprintf(stderr, "Unrecognised literal '%s' at line %d, col %d!\n", token.repr, token.line, token.col);
+        exit(-1);
+    }
+
+    // Create the type of the literal
+    ParseType type = { base, NULL, NULL, NULL, token.line, token.col, token.line, token.col + token.length };
+
+    // Initialise and populate a node to represent the literal
+    ParseNode* node = (ParseNode*) malloc(sizeof(ParseNode));
+    node->traits = traits;
+    node->node_type = INTEGER_N;
+    node->type = type;
+    node->start_line = token.line;
+    node->end_line = token.line;
+    node->start_col = token.col;
+    node->end_col = token.col + token.length;
+
+    return node;
+}
+
+/**
+ * @brief The main entry point for parsing a program or a given expression from a list of tokens.
+ * 
+ * @param tokens The list of tokens to parse which is modified as a side-effect.
+ * @return ParseNode* The root node of the produced parse tree.
+ */
+ParseNode* parse(TokenList* tokens) {
+    const Token NEXT_TOKEN = pop_token(tokens);
+    switch (NEXT_TOKEN.token_type) {
+        case LET_KEYWORD:
+            return parse_assignment(tokens, NEXT_TOKEN);
+
+        case INTEGER:
+        case REAL:
+            return parse_literal(NEXT_TOKEN);
+        
+        default:
+            fprintf(
+                stderr, "Could not parse token '%s' on line %d, col %d.\n", 
+                NEXT_TOKEN.repr, NEXT_TOKEN.line, NEXT_TOKEN.col
+            );
+            break;
+    }
+}
