@@ -14,7 +14,8 @@ typedef struct ParseType ParseType;
 typedef enum ParserTypes {
     IDENTIFIER_N,
     ASSIGNMENT_N,
-    OPERATION_N,
+    UNARY_OP_N,
+    BINARY_OP_N,
     INTEGER_N,
     FLOAT_N,
     APPLICATION_N,

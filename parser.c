@@ -8,8 +8,8 @@
  * @brief Represents the binding power of a binary operation such as +, -, or *.
  */
 struct binding_powers {
-    uint16_t left;
-    uint16_t right;
+    int16_t left;
+    int16_t right;
 };
 
 /**
@@ -148,7 +148,12 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             print_parse_tree(*tree.traits.assignment_cont, depth + 1);
             break;
 
-        case OPERATION_N:
+        case UNARY_OP_N:
+            printf("OP: %s\n", get_op_str(tree.traits.unary_op));
+            print_parse_tree(*tree.traits.unary_arg, depth + 1);
+            break;
+
+        case BINARY_OP_N:
             printf("OP: %s\n", get_op_str(tree.traits.binary_op));
             print_parse_tree(*tree.traits.binary_left, depth + 1);
             print_parse_tree(*tree.traits.binary_right, depth + 1);
@@ -385,10 +390,54 @@ ParserOperation get_parser_op(Token token) {
         case STAR: return MUL_PO;
         case SLASH: return DIV_PO;
         case DOUBLE_STAR: return POWER_PO;     
+        case OR_KEYWORD: return OR_PO;
+        case AND_KEYWORD: return AND_PO;
+        case DOUBLE_EQUALS: return EQ_PO;
+        case NOT_EQUALS: return NEQ_PO;
+        case LESS: return LT_PO;
+        case GREATER: return GT_PO;
+        case LEQ: return LTE_PO;
+        case GEQ: return GTE_PO;
+        case NOT_KEYWORD: return NOT_PO;
         default:
             printf("Unknown op: %d\n", token.token_type); 
             return UNKNOWN_PO;
     }
+}
+
+ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs) {
+    ParseTraits traits;
+    traits.binary_left = lhs;
+    traits.binary_right = rhs;
+    traits.binary_op = op;
+
+    ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
+    new_node->node_type = BINARY_OP_N;
+    new_node->type = rhs->type;
+    new_node->start_line = lhs->start_line;
+    new_node->start_col = lhs->start_col;
+    new_node->end_col = rhs->end_col;
+    new_node->end_line = rhs->end_line;
+    new_node->traits = traits;
+
+    return new_node;
+}
+
+ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
+    ParseTraits traits;
+    traits.unary_arg = arg;
+    traits.unary_op = op;
+
+    ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
+    new_node->node_type = UNARY_OP_N;
+    new_node->type = arg->type;
+    new_node->start_line = t.line;
+    new_node->start_col = t.col;
+    new_node->end_col = arg->end_col;
+    new_node->end_line = arg->end_line;
+    new_node->traits = traits;
+
+    return new_node;
 }
 
 ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
@@ -397,9 +446,12 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
     ParseNode* lhs;
     if (next.token_type == OPEN_BRACKET) {
         lhs = parse_expr(tokens, 0);
-        
         next = pop_token(tokens);
         assert_token_type(next, CLOSE_BRACKET);
+    } else if (next.token_type == NOT_KEYWORD) {
+        int op = get_parser_op(next);
+        lhs = parse_expr(tokens, binding_table[op].right);
+        lhs = new_unary_op_node(next, op, lhs);
     } else {
         lhs = parse_literal(next);
     }
@@ -418,19 +470,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
             pop_token(tokens);
 
         ParseNode* rhs = parse_expr(tokens, bp.right);
-        ParseTraits traits;
-        traits.binary_left = lhs;
-        traits.binary_right = rhs;
-        traits.binary_op = op;
-
-        lhs = (ParseNode*) malloc(sizeof(ParseNode));
-        lhs->node_type = OPERATION_N;
-        lhs->type = rhs->type;
-        lhs->start_line = lhs->start_line;
-        lhs->start_col = lhs->start_col;
-        lhs->end_col = rhs->end_col;
-        lhs->end_line = rhs->end_line;
-        lhs->traits = traits;
+        lhs = new_binary_op_node(op, lhs, rhs);
     }
 
     return lhs;
@@ -444,6 +484,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
  */
 ParseNode* parse(TokenList* tokens) {
     const Token NEXT_TOKEN = peek_token(*tokens, 1);
+    printf("Here %d: %s\n", NEXT_TOKEN.token_type, NEXT_TOKEN.repr);
     switch (NEXT_TOKEN.token_type) {
         case LET_KEYWORD:
             return parse_assignment(tokens);
@@ -451,6 +492,7 @@ ParseNode* parse(TokenList* tokens) {
         case INTEGER:
         case REAL:
         case OPEN_BRACKET:
+        case NOT_KEYWORD:
             return parse_expr(tokens, 0);
         
         default:
