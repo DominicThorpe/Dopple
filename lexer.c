@@ -89,8 +89,7 @@ Token pop_token(TokenList* tokens) {
     }
 
     // Increment counter and return next token
-    tokens->pos++;
-    return tokens->elems[tokens->pos];
+    return tokens->elems[tokens->pos++];
 }
 
 /**
@@ -108,7 +107,7 @@ Token peek_token(TokenList tokens, uint64_t n) {
         exit(-1);
     }
 
-    return tokens.elems[tokens.pos + n];
+    return tokens.elems[tokens.pos + n - 1];
 }
 
 /**
@@ -193,7 +192,6 @@ int is_integer(char* repr) {
  * @return int 1 = valid, 0 = incomplete, -1 = invalid
  */
 int is_real(char* repr) {
-    printf("'%s'\n", repr);
     bool found_decimal = false;
     bool post_decimal = false;
 
@@ -351,7 +349,6 @@ void print_tokens(TokenList tokens) {
             case PLUS:
             case COLON:
             case MINUS:
-            case DOUBLE_COLON:
             case STAR:
             case RIGHT_ARROW:
             case SLASH:
@@ -360,6 +357,7 @@ void print_tokens(TokenList tokens) {
                 printf("Token at (%04d, %04d) type OPERATOR '%s'\n", t.line, t.col, t.repr);
                 break;
 
+            case DOUBLE_COLON:
             case DOUBLE_PLUS:
             case DOUBLE_MINUS:
             case DOUBLE_STAR:
