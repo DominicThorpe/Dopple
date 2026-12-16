@@ -250,11 +250,9 @@ TokenType get_token_type(char* repr) {
     else if (strcmp(repr, ">=") == 0)
         return GEQ;
     else if (strcmp(repr, "**") == 0)
-        return RIGHT_ARROW;
+        return DOUBLE_STAR;
     else if (strcmp(repr, "::") == 0)
         return DOUBLE_COLON;
-    else if (strcmp(repr, "->") == 0)
-        return RIGHT_ARROW;
     else if (strcmp(repr, "++") == 0)
         return DOUBLE_PLUS;
     else if (strcmp(repr, "--") == 0)
