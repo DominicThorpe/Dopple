@@ -15,12 +15,21 @@ struct binding_powers {
 /**
  * @brief Contains the binding powers of the hitherto implemented operations.
  */
-static const struct binding_powers binding_table[5] = {
-    [ADD_PO] = {1, 2},
-    [SUB_PO] = {1, 2},
-    [MUL_PO] = {3, 4},
-    [DIV_PO] = {3, 4},
-    [POWER_PO] = {5, 5}, // power is right-associative
+static const struct binding_powers binding_table[14] = {
+    [OR_PO]    = {1, 2},
+    [AND_PO]   = {3, 4},
+    [EQ_PO]    = {5, 6},
+    [NEQ_PO]   = {5, 6},
+    [LT_PO]    = {7, 8},
+    [GT_PO]    = {7, 8},
+    [LTE_PO]   = {7, 8},
+    [GTE_PO]   = {7, 8},
+    [ADD_PO]   = {9, 10},
+    [SUB_PO]   = {9, 10},
+    [MUL_PO]   = {11, 12},
+    [DIV_PO]   = {11, 12},
+    [POWER_PO] = {13, 14}, // power is right-associative
+    [NOT_PO]   = {-1, 15},
 };
 
 /**
@@ -103,6 +112,15 @@ char* get_type_str(ParseType t) {
 
 char* get_op_str(ParserOperation op) {
     switch (op) {
+        case GT_PO: return ">";
+        case LT_PO: return "<";
+        case GTE_PO: return ">=";
+        case LTE_PO: return "<=";
+        case EQ_PO: return "==";
+        case NEQ_PO: return "!=";
+        case AND_PO: return "AND";
+        case OR_PO: return "OR";
+        case NOT_PO: return "NOT";
         case ADD_PO: return "+";
         case SUB_PO: return "-";
         case MUL_PO: return "*";
@@ -375,7 +393,16 @@ ParserOperation get_parser_op(Token token) {
 
 ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
     Token next = pop_token(tokens);
-    ParseNode* lhs = parse_literal(next);
+
+    ParseNode* lhs;
+    if (next.token_type == OPEN_BRACKET) {
+        lhs = parse_expr(tokens, 0);
+        
+        next = pop_token(tokens);
+        assert_token_type(next, CLOSE_BRACKET);
+    } else {
+        lhs = parse_literal(next);
+    }
 
     while (true) {
         next = peek_token(*tokens, 1);
@@ -423,6 +450,7 @@ ParseNode* parse(TokenList* tokens) {
 
         case INTEGER:
         case REAL:
+        case OPEN_BRACKET:
             return parse_expr(tokens, 0);
         
         default:
