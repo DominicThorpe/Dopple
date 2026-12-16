@@ -20,7 +20,7 @@ static const struct binding_powers binding_table[5] = {
     [SUB_PO] = {1, 2},
     [MUL_PO] = {3, 4},
     [DIV_PO] = {3, 4},
-    [POWER_PO] = {5, 6}
+    [POWER_PO] = {5, 5}, // power is right-associative
 };
 
 /**
