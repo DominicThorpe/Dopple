@@ -16,7 +16,7 @@ struct binding_powers {
  * @brief Contains the binding powers of the hitherto implemented operations s.t. lower numbers
  * come higher in the parse tree.
  */
-static const struct binding_powers binding_table[18] = {
+static const struct binding_powers binding_table[19] = {
     [OR_PO]    = {1, 2},
     [AND_PO]   = {3, 4},
     [EQ_PO]    = {5, 6},
@@ -29,6 +29,7 @@ static const struct binding_powers binding_table[18] = {
     [SUB_PO]   = {9, 10},
     [MUL_PO]   = {11, 12},
     [DIV_PO]   = {11, 12},
+    [MOD_PO]   = {11, 12},
     [POWER_PO] = {13, 14}, // power is right-associative
     [NOT_PO]   = {-1, 15},
     [CONDITIONAL_PO] = {-1, 15}
@@ -127,6 +128,7 @@ char* get_op_str(ParserOperation op) {
         case SUB_PO: return "-";
         case MUL_PO: return "*";
         case DIV_PO: return "/";
+        case MOD_PO: return "%";
         case POWER_PO: return "**";
         case CONDITIONAL_PO: return "IF";
         default: "UNKNOWN";
@@ -398,6 +400,7 @@ ParserOperation get_parser_op(Token token) {
         case MINUS: return SUB_PO;
         case STAR: return MUL_PO;
         case SLASH: return DIV_PO;
+        case PERCENT: return MOD_PO;
         case DOUBLE_STAR: return POWER_PO;     
         case OR_KEYWORD: return OR_PO;
         case AND_KEYWORD: return AND_PO;

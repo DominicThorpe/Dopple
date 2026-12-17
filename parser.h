@@ -63,6 +63,7 @@ typedef enum : int {
     NEG_PO,
     MUL_PO,
     DIV_PO,
+    MOD_PO,
     POWER_PO,
     GT_PO,
     GTE_PO,

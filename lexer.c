@@ -285,6 +285,7 @@ TokenType get_token_type(char* repr) {
         case '/': return SLASH;
         case '>': return GREATER;
         case '<': return LESS;
+        case '%': return PERCENT;
         case '\'': return APOSTROPHE;
 
         case '!': return INCOMPLETE;
@@ -351,6 +352,7 @@ void print_tokens(TokenList tokens) {
             case SLASH:
             case NOT_EQUALS:
             case APOSTROPHE:
+            case PERCENT:
                 printf("Token at (%04d, %04d) type OPERATOR '%s'\n", t.line, t.col, t.repr);
                 break;
 
