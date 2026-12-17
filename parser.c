@@ -16,7 +16,7 @@ struct binding_powers {
  * @brief Contains the binding powers of the hitherto implemented operations s.t. lower numbers
  * come higher in the parse tree.
  */
-static const struct binding_powers binding_table[16] = {
+static const struct binding_powers binding_table[18] = {
     [OR_PO]    = {1, 2},
     [AND_PO]   = {3, 4},
     [EQ_PO]    = {5, 6},
@@ -519,7 +519,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
         lhs = parse_expr(tokens, 0);
         next = pop_token(tokens);
         assert_token_type(next, CLOSE_BRACKET);
-    } else if (next.token_type == NOT_KEYWORD) {
+    } else if (next.token_type == NOT_KEYWORD || next.token_type == MINUS || next.token_type == PLUS) {
         int op = get_parser_op(next);
         lhs = parse_expr(tokens, binding_table[op].right);
         lhs = new_unary_op_node(next, op, lhs);
@@ -566,6 +566,8 @@ ParseNode* parse(TokenList* tokens) {
         case OPEN_BRACKET:
         case NOT_KEYWORD:
         case IF_KEYWORD:
+        case MINUS:
+        case PLUS:
             return parse_expr(tokens, 0);
         
         default:
