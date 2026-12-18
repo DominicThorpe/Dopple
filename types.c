@@ -21,8 +21,10 @@ void init_symbol_table(int64_t size) {
 }
 
 void add_symbol(uint32_t line, uint32_t col, ParseType type, char* symbol_name) {
-    SymbolTableRow new_symbol = { line, col, type, NULL, symbolTable.next_scope_id };
-    memcpy(new_symbol.symbol_name, symbol_name, sizeof(strlen(symbol_name) * sizeof(symbol_name[0])));
+    // Create and initialize the new symbol in memory
+    const size_t NAME_BUF_LEN = sizeof(strlen(symbol_name) * sizeof(symbol_name[0]));
+    SymbolTableRow new_symbol = { line, col, type, malloc(NAME_BUF_LEN), symbolTable.next_scope_id };
+    memcpy(new_symbol.symbol_name, symbol_name, NAME_BUF_LEN);
 
     // Resize the list if necessary by doubling capacity
     if (symbolTable.length + 1 >= symbolTable.buffer_size) {
