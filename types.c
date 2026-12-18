@@ -61,8 +61,8 @@ SymbolTableRow* get_symbol(char* symbol_name) {
     if (symbolTable.length <= 0)
         return NULL;
 
-    for (size_t i = symbolTable.length; i >= 0; i--) {
-        if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0)
+    for (long int i = symbolTable.length - 1; i >= 0; i--) {
+        if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) 
             return &symbolTable.symbols[i];
     }
 
