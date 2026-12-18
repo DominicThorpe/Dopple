@@ -1,0 +1,82 @@
+#ifndef TYPES_H
+#define TYPES_H
+
+#include <stdint.h>
+
+/**
+ * @brief Defines the default number of symbols that can be held by the symbol table before any resizing.
+ */
+#define DEFAULT_SYMBOL_TABLE_BUFFER_SIZE 512
+
+typedef struct ParseType ParseType;
+
+/** 
+ * @brief Different categories of parse nodes 
+ */
+typedef enum ParserTypes {
+    IDENTIFIER_N,
+    ASSIGNMENT_N,
+    UNARY_OP_N,
+    BINARY_OP_N,
+    INTEGER_N,
+    FLOAT_N,
+    APPLICATION_N,
+    CONTINUATION_N,
+    CONDITIONAL_N,
+} ParserTypes;
+
+/**
+ * @brief Different categories of the base types available
+ * 
+ * @todo Add compound types tuples, structs, and unions
+ */
+typedef enum {
+    VOID_T,
+    INTEGER_T,
+    REAL_T,
+    HYPER_T,
+    ARRAY_T,
+    CHAR_T,
+    FUNCTION_T
+} ParseTypeBase;
+
+/**
+ * @brief Represents all the information necessary for the parser concerning a type, including the
+ * name of a parameter and recursive types.
+ */
+struct ParseType {
+    ParseTypeBase base;
+    struct ParseType* param_type;
+    char* param_name;
+    struct ParseType* child;
+    uint64_t start_line;
+    uint64_t start_col;
+    uint64_t end_line;
+    uint64_t end_col;
+};
+
+typedef struct {
+    uint32_t line;
+    uint32_t col;
+    ParseType type;
+    char* symbol_name;
+    uint64_t scope_id;
+} SymbolTableRow;
+
+typedef struct {
+    uint64_t buffer_size;
+    uint64_t length;
+    uint64_t next_scope_id;
+    SymbolTableRow* symbols;
+} SymbolTable;
+
+extern SymbolTable symbolTable;
+
+char* get_type_str(ParseType t);
+bool assert_type_eq(ParseType l, ParseType r);
+void init_symbol_table(int64_t size);
+void add_symbol(uint32_t line, uint32_t col, ParseType type, char* symbol_name);
+void remove_symbol(char* symbol_name);
+SymbolTableRow* get_symbol(char* symbol_name);
+
+#endif

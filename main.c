@@ -1,5 +1,6 @@
 #include "lexer.h"
 #include "parser.h"
+#include "types.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -18,6 +19,7 @@ int main(int argc, char *argv[]) {
         exit(-1);
     }
 
+    init_symbol_table(-1);
     TokenList* tokens = tokenise(file);
     ParseNode* node = parse(tokens);
 

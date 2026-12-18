@@ -1,4 +1,5 @@
 #include "parser.h"
+#include "types.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -34,84 +35,6 @@ static const struct binding_powers binding_table[19] = {
     [NOT_PO]   = {-1, 15},
     [CONDITIONAL_PO] = {-1, 15}
 };
-
-/**
- * @brief Copies a string literal into a heap object and exits on malloc failure
- * 
- * @param str The string to copy
- * @return char* The heap object
- */
-char* copy_string(char* str) {
-    char* result = malloc(strlen(str) + 1);
-    if (result == NULL) {
-        fprintf(stderr, "Could not allocate string!\n");
-        exit(-1);
-    }
-
-    strcpy(result, str);
-    return result;
-}
-
-/**
- * @brief Stringify the representation of the given type
- * 
- * @param t The type to stringify
- * @return char* The resulting string representation of the type
- */
-char* get_type_str(ParseType t) {
-    switch (t.base) {
-        case FUNCTION_T: {
-            char* param = get_type_str(*t.param_type);
-            char* child = get_type_str(*t.child);
-
-            size_t length = strlen(param) + strlen(child) + 5;
-            char* result = malloc(length);
-            if (result == NULL) {
-                fprintf(stderr, "Could not allocate memory for FUNCTION type!\n");
-                exit(EXIT_FAILURE);
-            }
-
-            snprintf(result, length, "%s -> %s", param, child);
-
-            free(param);
-            free(child);
-            return result;
-        }
-        
-        case INTEGER_T:
-            return copy_string("int");
-
-        case REAL_T:
-            return copy_string("real");
-
-        case HYPER_T:
-            return copy_string("hyper");
-
-        case CHAR_T:
-            return copy_string("char");
-
-        case VOID_T:
-            return copy_string("void");
-
-        case ARRAY_T: {
-            char* child = get_type_str(*t.child);
-            size_t length = strlen(child) + 3;
-            char* result = malloc(length);
-            if (result == NULL) {
-                fprintf(stderr, "Could not allocate memory for ARRAY type!\n");
-                exit(-1);
-            }
-
-            snprintf(result, length, "[%s]", child);
-
-            free(child);
-            return result;
-        }
-
-        default:
-            return copy_string("UNKNOWN TYPE");
-    }
-}
 
 char* get_op_str(ParserOperation op) {
     switch (op) {
@@ -193,27 +116,6 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             printf("UNKNOWN NODE TYPE %d!\n", tree.node_type);
             break;
     }
-}
-
-/**
- * @brief Checks if two type are structurally equal, including of the recursive fields
- * 
- * @param l Left side of the equality
- * @param r Right side of the equality
- * @return true = equality found
- * @return false = inequality found
- */
-bool assert_type_eq(ParseType l, ParseType r) {
-    if (l.base != r.base)
-        return false;
-
-    if (!(l.child && r.child && assert_type_eq(*l.child, *r.child)))
-        return false;
-
-    if (!(l.param_type && r.param_type && assert_type_eq(*l.param_type, *r.param_type)))
-        return false;
-
-    return true;
 }
 
 /**
