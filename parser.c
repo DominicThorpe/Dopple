@@ -193,6 +193,31 @@ ParseType* parse_type(TokenList* tokens) {
     return type;
 }
 
+ParseNode* parse_func_expr(TokenList* tokens, ParseType signature, const Token LET_TOKEN, const char* FUNC_ID) {
+    // Add the function and the parameters to the symbol table so they can be used in the expression
+    add_symbol(LET_TOKEN.line, LET_TOKEN.col, signature, FUNC_ID);
+    ParseType t = signature;
+    while (t.param_type != NULL) {
+        add_symbol(t.start_line, t.start_col, *t.param_type, t.param_name);
+        t = *t.child;
+    }
+
+    ParseNode* expression = parse(tokens);
+
+    // Clean up the func and parameter symbols after the expression 
+    t = signature;
+    while (t.param_type != NULL) {
+        int prev = symbolTable.length;
+        remove_symbol(t.param_name);
+        printf("Len: %s, %d - %d\n", t.param_name, prev, symbolTable.length);
+        t = *t.child;
+    }
+
+    remove_symbol(FUNC_ID);
+
+    return expression;
+}
+
 /**
  * @brief Parses an assignment of the form `ASSIGNMENT := let <IDENTIFIER> :: <TYPE> = <EXPRESSION> . <EXPRESSION>`
  * and returns a ParseNode representing that assignment.
@@ -223,9 +248,7 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     // can be defined in terms of themselves, but not variables.
     ParseNode* expression;
     if (signature->base == FUNCTION_T) {
-        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr);
-        expression = parse(tokens);
-        remove_symbol(IDENTIFIER_TOKEN.repr);
+        expression = parse_func_expr(tokens, *signature, LET_TOKEN, IDENTIFIER_TOKEN.repr);
     } else {
         expression = parse(tokens);
     }
