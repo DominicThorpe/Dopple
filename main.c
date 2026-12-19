@@ -26,5 +26,5 @@ int main(int argc, char *argv[]) {
     fclose(file);
     print_parse_tree(*node, 0);
 
-    return 1;
+    return EXIT_SUCCESS;
 }
