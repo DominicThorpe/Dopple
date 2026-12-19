@@ -159,10 +159,10 @@ bool assert_type_eq(ParseType l, ParseType r) {
     if (l.base != r.base)
         return false;
 
-    if (!(l.child && r.child && assert_type_eq(*l.child, *r.child)))
+    if (l.child != NULL && r.child != NULL && !assert_type_eq(*l.child, *r.child))
         return false;
 
-    if (!(l.param_type && r.param_type && assert_type_eq(*l.param_type, *r.param_type)))
+    if (l.param_type != NULL && r.param_type != NULL && !assert_type_eq(*l.param_type, *r.param_type))
         return false;
 
     return true;
