@@ -219,14 +219,11 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType signature, const Token L
     // Clean up the func and parameter symbols after the expression 
     t = signature;
     while (t.param_type != NULL) {
-        int prev = symbolTable.length;
         remove_symbol(t.param_name);
-        printf("Len: %s, %d - %u\n", t.param_name, prev, symbolTable.length);
         t = *t.child;
     }
 
     remove_symbol(FUNC_ID);
-
     return expression;
 }
 
@@ -395,9 +392,42 @@ ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs
     traits.binary_right = rhs;
     traits.binary_op = op;
 
+    // Check the operands are of the right (same) type
+    if (!assert_type_eq(lhs->type, rhs->type)) {
+        fprintf(stderr, 
+            "Invalid types %s and %s for operation at line %llu, col %llu\n", 
+            get_type_str(lhs->type), get_type_str(rhs->type),
+            lhs->start_line, lhs->start_col
+        );
+        exit(-1);
+    }
+
+    // Binary comparative operations will always output an integer
+    ParseType node_type;
+    switch (op) {
+    case EQ_PO:
+    case NEQ_PO:
+    case LT_PO:
+    case GT_PO:
+    case LTE_PO:
+    case GTE_PO:
+    case AND_PO:
+    case OR_PO:
+        node_type.base = INTEGER_T;
+        node_type.start_line = lhs->start_line;
+        node_type.start_col = lhs->start_col;
+        node_type.end_line = rhs->end_line;
+        node_type.end_col = rhs->end_col;
+        break;
+    
+    default:
+        node_type = lhs->type;
+        break;
+    }
+
     ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
     new_node->node_type = BINARY_OP_N;
-    new_node->type = rhs->type;
+    new_node->type = node_type;
     new_node->start_line = lhs->start_line;
     new_node->start_col = lhs->start_col;
     new_node->end_col = rhs->end_col;
@@ -416,15 +446,20 @@ ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs
  * @return ParseNode* The resulting node
  * 
  * @todo Maybe merge the `t` and `arg` params and handle them inside the function?
+ * @todo Make sure only numeric types go here
  */
 ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
     ParseTraits traits;
     traits.unary_arg = arg;
     traits.unary_op = op;
 
+    ParseType type = arg->type;
+    if (op == NOT_PO)
+        type.base = INTEGER_T;
+
     ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
     new_node->node_type = UNARY_OP_N;
-    new_node->type = arg->type;
+    new_node->type = type;
     new_node->start_line = t.line;
     new_node->start_col = t.col;
     new_node->end_col = arg->end_col;
@@ -443,6 +478,10 @@ ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
  */
 ParseNode* parse_conditional(TokenList* tokens, Token t) {
     ParseNode* condition = parse_expr(tokens, 0);
+    if (condition->type.base != INTEGER_T && condition->type.base != REAL_T) {
+        fprintf(stderr, "Condition is not an integer at line %llu, col %llu!", condition->start_line, condition->start_col);
+        exit(-1);
+    }
 
     Token next = pop_token(tokens);
     assert_token_type(next, THEN_KEYWORD);
@@ -514,7 +553,7 @@ ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
             lhs->start_line, lhs->start_col
         );
 
-        exit(EXIT_FAILURE);
+        exit(-1);
     }
     
     // Initialise and populate the parse node
