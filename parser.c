@@ -208,9 +208,8 @@ ParseType* parse_type(TokenList* tokens) {
  * 
  * @warning Will exit the program if a syntax error is found.
  */
-ParseNode* parse_assignment(TokenList* tokens) {
+ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     // Pop the let token
-    const Token LET_TOKEN = pop_token(tokens);
     assert_token_type(LET_TOKEN, LET_KEYWORD);
 
     const Token IDENTIFIER_TOKEN = pop_token(tokens);
@@ -451,6 +450,8 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
         lhs = new_unary_op_node(next, op, lhs);
     } else if (next.token_type == IF_KEYWORD) {
         lhs = parse_conditional(tokens, next);
+    } else if (next.token_type == LET_KEYWORD) {
+        lhs = parse_assignment(tokens, next);
     } else {
         lhs = parse_literal(next);
     }
@@ -485,8 +486,6 @@ ParseNode* parse(TokenList* tokens) {
     const Token NEXT_TOKEN = peek_token(*tokens, 1);
     switch (NEXT_TOKEN.token_type) {
         case LET_KEYWORD:
-            return parse_assignment(tokens);
-
         case IDENTIFIER:
         case INTEGER:
         case REAL:
