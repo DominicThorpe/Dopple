@@ -167,3 +167,19 @@ bool assert_type_eq(ParseType l, ParseType r) {
 
     return true;
 }
+
+/**
+ * @brief Asserts if a function's expression returns a value of the same type as the function's return type when
+ * defining a function in a let expression.
+ * 
+ * @param l The type signature of the function, which is recursive
+ * @param r The type of the expression
+ * @return true 
+ * @return false 
+ */
+bool assert_return_type_eq(ParseType l, ParseType r) {
+    if (l.base == FUNCTION_T)
+        return assert_return_type_eq(*l.child, r);
+
+    return assert_type_eq(l, r);
+}

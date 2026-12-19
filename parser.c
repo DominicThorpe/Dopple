@@ -163,7 +163,7 @@ ParseType* parse_type(TokenList* tokens) {
         exit(-1);
     }
  
-    ParseType* base_type = (ParseType*) malloc(sizeof(*base_type));
+    ParseType* base_type = (ParseType*) calloc(1, sizeof(*base_type));
     base_type->base = base;
     base_type->start_line = next_token.line, 
     base_type->start_col = next_token.col,
@@ -225,12 +225,25 @@ ParseNode* parse_assignment(TokenList* tokens) {
     assert_token_type(EQUALS_OP, EQUALS);
     
     ParseNode* expression = parse(tokens);
+    if (
+        signature->base == FUNCTION_T && !assert_return_type_eq(*signature, expression->type)
+        || signature->base != FUNCTION_T && !assert_type_eq(*signature, expression->type) 
+    ) {
+        fprintf(stderr, 
+            "Value of type %s cannot be assigned to variable of type %s at line %d, col %d\n",
+            get_type_str(*signature), get_type_str(expression->type), LET_TOKEN.line, LET_TOKEN.col
+        );
+        exit(-1);
+    }
 
     const Token DOT_TOKEN = pop_token(tokens);
     assert_token_type(DOT_TOKEN, STOP);
 
+    // Add the new symbol to the token table
+    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr);
+
+    // Parse the continuation with this variable in context
     ParseNode* continuation = parse(tokens);
-    assert_type_eq(*signature, continuation->type);
 
     ParseTraits traits;
     traits.var_name = IDENTIFIER_TOKEN.repr;
@@ -244,7 +257,7 @@ ParseNode* parse_assignment(TokenList* tokens) {
     node->end_line = continuation->end_line;
     node->end_col = continuation->end_col;
     node->node_type = ASSIGNMENT_N;
-    node->type = *signature;
+    node->type = continuation->type;
     node->traits = traits;
 
     return node;
@@ -259,33 +272,41 @@ ParseNode* parse_assignment(TokenList* tokens) {
  * @warning Will terminate the program if a non-literal token is found
  */
 ParseNode* parse_literal(Token token) {
-    // Figure out what kind of literal this is and extract its value
-    ParseTraits traits;
-    ParseTypeBase base;
-    char* ENDPTR = token.repr + token.length - 1;
-    if (token.token_type == INTEGER) {
-        traits.int_atom = strtol(token.repr, &ENDPTR, 10);
-        base = INTEGER_T;
-    } else if (token.token_type == REAL) {
-        traits.real_atom = strtod(token.repr, &ENDPTR);
-        base = REAL_T;
-    } else {
-        fprintf(stderr, "Unrecognised literal '%s' at line %d, col %d!\n", token.repr, token.line, token.col);
-        exit(-1);
-    }
-
-    // Create the type of the literal
-    ParseType type = { base, NULL, NULL, NULL, token.line, token.col, token.line, token.col + token.length };
-
     // Initialise and populate a node to represent the literal
+    ParseType type = { -1, NULL, NULL, NULL, token.line, token.col, token.line, token.col + token.length };
     ParseNode* node = (ParseNode*) malloc(sizeof(ParseNode));
-    node->traits = traits;
-    node->node_type = INTEGER_N;
     node->type = type;
     node->start_line = token.line;
     node->end_line = token.line;
     node->start_col = token.col;
     node->end_col = token.col + token.length;
+
+    char* ENDPTR = token.repr + token.length - 1;
+    if (token.token_type == INTEGER) {
+        node->traits.int_atom = strtol(token.repr, &ENDPTR, 10);
+        node->type.base = INTEGER_T;
+        node->node_type = INTEGER_N;
+    } else if (token.token_type == REAL) {
+        node->traits.real_atom = strtod(token.repr, &ENDPTR);
+        node->type.base = REAL_T;
+        node->node_type = FLOAT_N;
+    } else if (token.token_type == IDENTIFIER) {
+        SymbolTableRow* symbol = get_symbol(token.repr);
+        if (symbol == NULL) {
+            fprintf(stderr, "Undefined variable %s at line %d, col %d!\n", token.repr, token.line, token.col);
+            exit(-1);
+        }
+
+        const size_t ID_LEN = strlen(token.repr) + 1;
+        node->traits.identifier = malloc(ID_LEN);
+        memcpy(node->traits.identifier, token.repr, ID_LEN);
+        node->type = symbol->type;
+
+        node->node_type = IDENTIFIER_N;
+    } else {
+        fprintf(stderr, "Unrecognised literal '%s' at line %d, col %d!\n", token.repr, token.line, token.col);
+        exit(-1);
+    }
 
     return node;
 }
@@ -466,6 +487,7 @@ ParseNode* parse(TokenList* tokens) {
         case LET_KEYWORD:
             return parse_assignment(tokens);
 
+        case IDENTIFIER:
         case INTEGER:
         case REAL:
         case OPEN_BRACKET:
@@ -480,6 +502,6 @@ ParseNode* parse(TokenList* tokens) {
                 stderr, "Could not parse token '%s' on line %d, col %d.\n", 
                 NEXT_TOKEN.repr, NEXT_TOKEN.line, NEXT_TOKEN.col
             );
-            break;
+            exit(-1);
     }
 }

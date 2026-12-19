@@ -74,6 +74,7 @@ extern SymbolTable symbolTable;
 
 char* get_type_str(ParseType t);
 bool assert_type_eq(ParseType l, ParseType r);
+bool assert_return_type_eq(ParseType l, ParseType r);
 void init_symbol_table(int64_t size);
 void add_symbol(uint32_t line, uint32_t col, ParseType type, char* symbol_name);
 void remove_symbol(char* symbol_name);
