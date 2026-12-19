@@ -54,6 +54,9 @@ struct ParseType {
     uint64_t end_col;
 };
 
+/**
+ * @brief Represents a single symbol in the symbol table with type and debug info.
+ */
 typedef struct {
     uint32_t line;
     uint32_t col;
@@ -62,6 +65,9 @@ typedef struct {
     uint64_t scope_id;
 } SymbolTableRow;
 
+/**
+ * @brief Represents all the symbols currently in scope in the program.
+ */
 typedef struct {
     uint64_t buffer_size;
     uint64_t length;

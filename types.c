@@ -7,6 +7,11 @@
 
 SymbolTable symbolTable;
 
+/**
+ * @brief Creates a new symbol table vector with a buffer initialised to the length provided or a default.
+ * 
+ * @param size The size of the symbol table, defaults to `DEFAULT_SYMBOL_TABLE_BUFFER_SIZE` if negative. 
+ */
 void init_symbol_table(int64_t size) {
     size = size < 0 ? DEFAULT_SYMBOL_TABLE_BUFFER_SIZE : size;
     symbolTable.buffer_size = size;
@@ -20,6 +25,14 @@ void init_symbol_table(int64_t size) {
     }
 }
 
+/**
+ * @brief Adds the given symbol to the symbol table at the end; will resize the vector's buffer if full.
+ * 
+ * @param line The line on which the symbol is defined.
+ * @param col The column on which the symbol is defined.
+ * @param type The type of the symbol
+ * @param symbol_name The name of the symbol
+ */
 void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name) {
     // Create and initialize the new symbol in memory
     SymbolTableRow new_symbol = { 
@@ -45,18 +58,26 @@ void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_
     symbolTable.length++;
 }
 
+/**
+ * @brief Removes the given symbol from the table and reduces the length counter by n where n is the number of null
+ * positions at the end of the symbol table's buffer, but does not resize the buffer.
+ * 
+ * @param symbol_name The name of the symbol to remove
+ */
 void remove_symbol(const char* symbol_name) {
     if (symbolTable.length <= 0)
         return;
     
     uint64_t length = symbolTable.length - 1;
     for (long int i = length; i >= 0; i--) {
+        // Remove null elems at the end of the symbol table and reduce length counter 
         if (symbolTable.symbols[i].symbol_name == NULL) {
             if (i == symbolTable.length - 1) 
                 symbolTable.length--;
             continue;
         }
 
+        // Remove symbol if found and decrement length if symbol is at the end of the buffer
         if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) {
             if (i == length)
                 symbolTable.length--;
@@ -68,6 +89,12 @@ void remove_symbol(const char* symbol_name) {
     }
 }
 
+/**
+ * @brief Get the symbol with the name specified.
+ * 
+ * @param symbol_name Name of the symbol to get
+ * @return SymbolTableRow* 
+ */
 SymbolTableRow* get_symbol(char* symbol_name) {
     if (symbolTable.length <= 0)
         return NULL;

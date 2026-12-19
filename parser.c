@@ -193,6 +193,18 @@ ParseType* parse_type(TokenList* tokens) {
     return type;
 }
 
+/**
+ * @brief Parses the expression of a function using `parse`, but adds and removes the parameters' and function's
+ * symbols from the symbol table to make them available only within the expression.
+ * 
+ * @param tokens The stream of tokens to get the expression from
+ * @param signature The type signature of the function itself
+ * @param LET_TOKEN The first token used in the definition of the function, should be a `let` token 
+ * @param FUNC_ID The name of the function for use in its symbol
+ * @return ParseNode* 
+ * 
+ * @todo Add anonymous functions, maybe of the form `ANON := \ <IDENTIFIER> :: <TYPE> = <EXPRESSION>`
+ */
 ParseNode* parse_func_expr(TokenList* tokens, ParseType signature, const Token LET_TOKEN, const char* FUNC_ID) {
     // Add the function and the parameters to the symbol table so they can be used in the expression
     add_symbol(LET_TOKEN.line, LET_TOKEN.col, signature, FUNC_ID);
@@ -253,6 +265,8 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
         expression = parse(tokens);
     }
 
+    // Typecheck that functions' expressions are the correct return type and that simple
+    // variables have a correctly typed expression
     if (
         signature->base == FUNCTION_T && !assert_return_type_eq(*signature, expression->type)
         || signature->base != FUNCTION_T && !assert_type_eq(*signature, expression->type) 
@@ -455,6 +469,13 @@ ParseNode* parse_conditional(TokenList* tokens, Token t) {
     return new_node;
 }
 
+/**
+ * @brief True if the token could be the first token on the right side of an application operation
+ * 
+ * @param token The token to check
+ * @return true 
+ * @return false 
+ */
 bool is_application_arg(Token token) {
     switch (token.token_type) {
         case IDENTIFIER:
@@ -468,13 +489,24 @@ bool is_application_arg(Token token) {
     }
 }
 
+/**
+ * @brief Generates a parse node for a given left and right hand side, typechecking that the application is valid (i.e.)
+ * that the left side is a function whose next parameter is the same type as the right side, and then returns a node
+ * with the child type of the function type.
+ * 
+ * @param lhs The left side argument, must be a function type
+ * @param rhs The right side argument, can be any type provided it is the correct type for the parameter
+ * @return ParseNode* 
+ */
 ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
+    // Check that the left side is a function
     print_parse_tree(*lhs, 0);
     if (lhs->type.base != FUNCTION_T) {
         fprintf(stderr, "Cannot apply a non-function expression at line %d, col %d!\n", lhs->start_line, lhs->start_col);
         exit(-1);
     }
 
+    // Check that the right side is the right type for the next parameter
     if (!assert_type_eq(*lhs->type.param_type, rhs->type)) {
         fprintf(stderr,
             "Function expected argument of type %s, but received %s at line %d, col %d!\n",
@@ -486,6 +518,7 @@ ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
         exit(EXIT_FAILURE);
     }
     
+    // Initialise and populate the parse node
     ParseNode* node = malloc(sizeof(*node));
     if (node == NULL) {
         fprintf(stderr, "Could not allocate parse node at line %d, col %d\n", lhs->start_line, lhs->start_col);
@@ -540,6 +573,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
     // Run the main body of the pratt parser
     while (true) {
         next = peek_token(*tokens, 1);
+        // Handle a possible application argument (left associative)
         if (is_application_arg(next)) {
             if (binding_table[APPLY_PO].left < min_bp)
                 break;
