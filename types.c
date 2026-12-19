@@ -22,13 +22,16 @@ void init_symbol_table(int64_t size) {
 
 void add_symbol(uint32_t line, uint32_t col, ParseType type, char* symbol_name) {
     // Create and initialize the new symbol in memory
-    const size_t NAME_BUF_LEN = sizeof(strlen(symbol_name) * sizeof(symbol_name[0]));
-    SymbolTableRow new_symbol = { line, col, type, malloc(NAME_BUF_LEN), symbolTable.next_scope_id };
-    memcpy(new_symbol.symbol_name, symbol_name, NAME_BUF_LEN);
+    SymbolTableRow new_symbol = { 
+        line, col, type, 
+        calloc(strlen(symbol_name) + 1, sizeof(char)), 
+        symbolTable.next_scope_id 
+    };
+    memcpy(new_symbol.symbol_name, symbol_name, strlen(symbol_name) + 1);
 
     // Resize the list if necessary by doubling capacity
     if (symbolTable.length + 1 >= symbolTable.buffer_size) {
-        symbolTable.symbols = (SymbolTableRow*) realloc(symbolTable.symbols, sizeof(Token) * symbolTable.buffer_size * 2);
+        symbolTable.symbols = (SymbolTableRow*) realloc(symbolTable.symbols, sizeof(SymbolTableRow) * symbolTable.buffer_size * 2);
         symbolTable.buffer_size *= 2;
     }
 
@@ -46,14 +49,18 @@ void remove_symbol(char* symbol_name) {
     if (symbolTable.length <= 0)
         return;
     
-    if (strcmp(symbolTable.symbols[0].symbol_name, symbol_name) == 0) {
-        symbolTable.symbols[0].symbol_name = NULL;
+    uint64_t length = symbolTable.length - 1;
+    if (strcmp(symbolTable.symbols[length].symbol_name, symbol_name) == 0) {
+        free(symbolTable.symbols[length].symbol_name);
         symbolTable.length--;
+        return;
     }
 
-    for (size_t i = symbolTable.length; i >= 0; i--) {
-        if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0)
-            symbolTable.symbols[i].symbol_name = NULL;
+    for (long int i = length; i >= 0; i--) {
+        if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) {
+            free(symbolTable.symbols[i].symbol_name);
+            return;
+        }
     }
 }
 
