@@ -22,7 +22,6 @@ int main(int argc, char *argv[]) {
     init_symbol_table(-1);
     TokenList* tokens = tokenise(file);
     ParseNode* node = parse(tokens);
-    printf("Here 1\n");
 
     fclose(file);
     print_parse_tree(*node, 0);
