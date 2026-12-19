@@ -253,10 +253,6 @@ TokenType get_token_type(char* repr) {
         return DOUBLE_STAR;
     else if (strcmp(repr, "::") == 0)
         return DOUBLE_COLON;
-    else if (strcmp(repr, "++") == 0)
-        return DOUBLE_PLUS;
-    else if (strcmp(repr, "--") == 0)
-        return DOUBLE_MINUS;
     else if (is_identifier(repr))
         return IDENTIFIER;
     else if (is_integer(repr) == 1)
@@ -357,8 +353,6 @@ void print_tokens(TokenList tokens) {
                 break;
 
             case DOUBLE_COLON:
-            case DOUBLE_PLUS:
-            case DOUBLE_MINUS:
             case DOUBLE_STAR:
             case COMMA:
             case STOP:
@@ -436,10 +430,24 @@ TokenList* tokenise(FILE* file) {
         }
     }
 
-    // At the end of the file add an EOP (End of Program) token to terminate
-    char* eop_repr = malloc(1);
-    eop_repr[0] = '\0';
-    Token eop_token = new_token(line, col, eop_repr, EOP);
+    // Add any remaining token before terminating
+    if (repr_index > 0) {
+        TokenType t_type = get_token_type(repr);
+        if (t_type == INVALID || t_type == INCOMPLETE) {
+            fprintf(stderr,
+                "Invalid or incomplete token '%s' at line %d, col %d!\n",
+                repr, token_line, token_col
+            );
+            exit(-1);
+        }
+
+        add_token(tokens, new_token(token_line, token_col, repr, t_type));
+    }
+
+    free(repr);
+
+    // Add the End of Program token
+    Token eop_token = new_token(line, col, "", EOP);
     add_token(tokens, eop_token);
 
     return tokens;
