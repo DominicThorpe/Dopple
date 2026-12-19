@@ -70,8 +70,8 @@ typedef struct {
  */
 typedef struct {
     uint64_t buffer_size;
-    uint64_t length;
-    uint64_t next_scope_id;
+    uint32_t length;
+    uint32_t next_scope_id;
     SymbolTableRow* symbols;
 } SymbolTable;
 

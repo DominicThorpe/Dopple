@@ -40,7 +40,7 @@ TokenList* new_token_list(int64_t buffer_length) {
 
     // Check allocation was healthy
     if (token_list->elems == NULL) {
-        fprintf(stderr, "Could not allocate token buffer of size %ld!\n", token_list->buffer_size);
+        fprintf(stderr, "Could not allocate token buffer of size %llu!\n", token_list->buffer_size);
         exit(-1);
     }
 
@@ -64,7 +64,7 @@ void add_token(TokenList* tokens, Token token) {
     }
 
     if (tokens->elems == NULL) {
-        fprintf(stderr, "Could not allocate token buffer of size %ld!\n", tokens->buffer_size);
+        fprintf(stderr, "Could not allocate token buffer of size %llu!\n", tokens->buffer_size);
         exit(-1);
     }
 
@@ -84,7 +84,10 @@ void add_token(TokenList* tokens, Token token) {
 Token pop_token(TokenList* tokens) {
     // Check next token exists
     if (tokens->pos + 1 >= tokens->buffer_size) {
-        fprintf(stderr, "Could not get element %d from a token buffer of length %d!\n", tokens->pos + 1, tokens->buffer_size);
+        fprintf(stderr, 
+            "Could not get element %llu from a token buffer of length %llu!\n", 
+            tokens->pos + 1, tokens->buffer_size
+        );
         exit(-1);
     }
 
@@ -103,7 +106,7 @@ Token pop_token(TokenList* tokens) {
  */
 Token peek_token(TokenList tokens, uint64_t n) {
     if (tokens.pos + n >= tokens.buffer_size) {
-        fprintf(stderr, "Could not get element %d from a token buffer of length %d!\n", tokens.pos + n, tokens.buffer_size);
+        fprintf(stderr, "Could not get element %llu from a token buffer of length %llu!\n", tokens.pos + n, tokens.buffer_size);
         exit(-1);
     }
 
@@ -127,7 +130,7 @@ Token new_token(uint32_t line, uint32_t col, char* repr, TokenType t) {
     token.repr = (char*) malloc(sizeof(char) * token.length + 1);
     if (token.repr == NULL) {
         fprintf(
-            stderr, "Could not allocate enough memory for token allocation '%s' on line %d, col %d\n",
+            stderr, "Could not allocate enough memory for token allocation '%s' on line %u, col %u\n",
             token.repr, token.line, token.col
         );
         exit(-1);
@@ -176,7 +179,7 @@ int is_integer(char* repr) {
     if (repr[0] == '\0')
         return INVALID;
 
-    const int LENGTH = strlen(repr);
+    const size_t LENGTH = strlen(repr);
     for (size_t i = 0; i < LENGTH; i++) {
         if (!isdigit((uint8_t) repr[i]))
             return INVALID;
@@ -195,7 +198,7 @@ int is_real(char* repr) {
     bool found_decimal = false;
     bool post_decimal = false;
 
-    const int LENGTH = strlen(repr);
+    const size_t LENGTH = strlen(repr);
     for (size_t i = 0; i < LENGTH; i++) {
         if (repr[i] == '.') {
             if (found_decimal)

@@ -56,7 +56,7 @@ char* get_op_str(ParserOperation op) {
         case POWER_PO: return "**";
         case CONDITIONAL_PO: return "IF";
         case APPLY_PO: return "APPLY";
-        default: "UNKNOWN";
+        default: return NULL;
     }
 }
 
@@ -97,7 +97,7 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             break;
 
         case INTEGER_N:
-            printf("INT %ld\n", tree.traits.int_atom);
+            printf("INT %lld\n", tree.traits.int_atom);
             break;
 
         case FLOAT_N:
@@ -221,7 +221,7 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType signature, const Token L
     while (t.param_type != NULL) {
         int prev = symbolTable.length;
         remove_symbol(t.param_name);
-        printf("Len: %s, %d - %d\n", t.param_name, prev, symbolTable.length);
+        printf("Len: %s, %d - %u\n", t.param_name, prev, symbolTable.length);
         t = *t.child;
     }
 
@@ -268,8 +268,8 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     // Typecheck that functions' expressions are the correct return type and that simple
     // variables have a correctly typed expression
     if (
-        signature->base == FUNCTION_T && !assert_return_type_eq(*signature, expression->type)
-        || signature->base != FUNCTION_T && !assert_type_eq(*signature, expression->type) 
+        (signature->base == FUNCTION_T && !assert_return_type_eq(*signature, expression->type))
+        || (signature->base != FUNCTION_T && !assert_type_eq(*signature, expression->type))
     ) {
         fprintf(stderr, 
             "Value of type %s cannot be assigned to variable of type %s at line %d, col %d\n",
@@ -500,16 +500,15 @@ bool is_application_arg(Token token) {
  */
 ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
     // Check that the left side is a function
-    print_parse_tree(*lhs, 0);
     if (lhs->type.base != FUNCTION_T) {
-        fprintf(stderr, "Cannot apply a non-function expression at line %d, col %d!\n", lhs->start_line, lhs->start_col);
+        fprintf(stderr, "Cannot apply a non-function expression at line %llu, col %llu!\n", lhs->start_line, lhs->start_col);
         exit(-1);
     }
 
     // Check that the right side is the right type for the next parameter
     if (!assert_type_eq(*lhs->type.param_type, rhs->type)) {
         fprintf(stderr,
-            "Function expected argument of type %s, but received %s at line %d, col %d!\n",
+            "Function expected argument of type %s, but received %s at line %llu, col %llu!\n",
             get_type_str(*lhs->type.param_type),
             get_type_str(rhs->type),
             lhs->start_line, lhs->start_col
@@ -521,7 +520,7 @@ ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
     // Initialise and populate the parse node
     ParseNode* node = malloc(sizeof(*node));
     if (node == NULL) {
-        fprintf(stderr, "Could not allocate parse node at line %d, col %d\n", lhs->start_line, lhs->start_col);
+        fprintf(stderr, "Could not allocate parse node at line %llu, col %llu\n", lhs->start_line, lhs->start_col);
         exit(-1);
     }
 

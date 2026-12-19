@@ -20,7 +20,7 @@ void init_symbol_table(int64_t size) {
 
     symbolTable.symbols = (SymbolTableRow*) malloc(sizeof(SymbolTableRow) * size);
     if (symbolTable.symbols == NULL) {
-        fprintf(stderr, "Could not initialise symbol table of size %ld!\n", size);
+        fprintf(stderr, "Could not initialise symbol table of size %lld!\n", size);
         exit(-1);
     }
 }
@@ -49,7 +49,7 @@ void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_
     }
 
     if (symbolTable.symbols == NULL) {
-        fprintf(stderr, "Could not allocate symbol table buffer of size %ld!\n", symbolTable.buffer_size);
+        fprintf(stderr, "Could not allocate symbol table buffer of size %llu!\n", symbolTable.buffer_size);
         exit(-1);
     }
 
@@ -68,8 +68,8 @@ void remove_symbol(const char* symbol_name) {
     if (symbolTable.length <= 0)
         return;
     
-    uint64_t length = symbolTable.length - 1;
-    for (long int i = length; i >= 0; i--) {
+    uint32_t length = symbolTable.length - 1;
+    for (int64_t i = length; i >= 0; i--) {
         // Remove null elems at the end of the symbol table and reduce length counter 
         if (symbolTable.symbols[i].symbol_name == NULL) {
             if (i == symbolTable.length - 1) 
