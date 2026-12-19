@@ -4,6 +4,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <assert.h>
 
 int main(int argc, char *argv[]) {
     if (argc <= 1) {
@@ -25,6 +26,8 @@ int main(int argc, char *argv[]) {
 
     fclose(file);
     print_parse_tree(*node, 0);
+
+    assert(tokens->pos == tokens->length - 1);
 
     return EXIT_SUCCESS;
 }

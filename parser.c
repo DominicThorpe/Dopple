@@ -31,7 +31,7 @@ static const struct binding_powers binding_table[20] = {
     [MUL_PO]   = {11, 12},
     [DIV_PO]   = {11, 12},
     [MOD_PO]   = {11, 12},
-    [POWER_PO] = {13, 14}, // power is right-associative
+    [POWER_PO] = {13, 13}, 
     [APPLY_PO] = {15, 16},
     [NOT_PO]   = {-1, 17},
     [CONDITIONAL_PO] = {-1, 17}
@@ -256,11 +256,10 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     // Permit recursion by only adding id to the symbol table if the type is a function so that functions
     // can be defined in terms of themselves, but not variables.
     ParseNode* expression;
-    if (signature->base == FUNCTION_T) {
+    if (signature->base == FUNCTION_T)
         expression = parse_func_expr(tokens, *signature, LET_TOKEN, IDENTIFIER_TOKEN.repr);
-    } else {
+    else
         expression = parse(tokens);
-    }
 
     // Typecheck that functions' expressions are the correct return type and that simple
     // variables have a correctly typed expression
@@ -278,11 +277,10 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     const Token DOT_TOKEN = pop_token(tokens);
     assert_token_type(DOT_TOKEN, STOP);
 
-    // Add the new symbol to the token table
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr);
-
     // Parse the continuation with this variable in context
+    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr);
     ParseNode* continuation = parse(tokens);
+    remove_symbol(IDENTIFIER_TOKEN.repr);
 
     ParseTraits traits;
     traits.var_name = IDENTIFIER_TOKEN.repr;
