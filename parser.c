@@ -17,7 +17,7 @@ struct binding_powers {
  * @brief Contains the binding powers of the hitherto implemented operations s.t. lower numbers
  * come higher in the parse tree.
  */
-static const struct binding_powers binding_table[19] = {
+static const struct binding_powers binding_table[20] = {
     [OR_PO]    = {1, 2},
     [AND_PO]   = {3, 4},
     [EQ_PO]    = {5, 6},
@@ -32,8 +32,9 @@ static const struct binding_powers binding_table[19] = {
     [DIV_PO]   = {11, 12},
     [MOD_PO]   = {11, 12},
     [POWER_PO] = {13, 14}, // power is right-associative
-    [NOT_PO]   = {-1, 15},
-    [CONDITIONAL_PO] = {-1, 15}
+    [APPLY_PO] = {15, 16},
+    [NOT_PO]   = {-1, 17},
+    [CONDITIONAL_PO] = {-1, 17}
 };
 
 char* get_op_str(ParserOperation op) {
@@ -54,6 +55,7 @@ char* get_op_str(ParserOperation op) {
         case MOD_PO: return "%";
         case POWER_PO: return "**";
         case CONDITIONAL_PO: return "IF";
+        case APPLY_PO: return "APPLY";
         default: "UNKNOWN";
     }
 }
@@ -92,12 +94,6 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             print_parse_tree(*tree.traits.condition, depth + 1);
             print_parse_tree(*tree.traits.true_value, depth + 1);
             print_parse_tree(*tree.traits.false_value, depth + 1);
-            break;
-
-        case APPLICATION_N:
-            printf("FUNCTION APPLICATION:\n");
-            print_parse_tree(*tree.traits.applicand_expr, depth + 1);
-            print_parse_tree(*tree.traits.applicant_expr, depth + 1);
             break;
 
         case INTEGER_N:
@@ -223,7 +219,17 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     const Token EQUALS_OP = pop_token(tokens);
     assert_token_type(EQUALS_OP, EQUALS);
     
-    ParseNode* expression = parse(tokens);
+    // Permit recursion by only adding id to the symbol table if the type is a function so that functions
+    // can be defined in terms of themselves, but not variables.
+    ParseNode* expression;
+    if (signature->base == FUNCTION_T) {
+        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr);
+        expression = parse(tokens);
+        remove_symbol(IDENTIFIER_TOKEN.repr);
+    } else {
+        expression = parse(tokens);
+    }
+
     if (
         signature->base == FUNCTION_T && !assert_return_type_eq(*signature, expression->type)
         || signature->base != FUNCTION_T && !assert_type_eq(*signature, expression->type) 
@@ -426,6 +432,58 @@ ParseNode* parse_conditional(TokenList* tokens, Token t) {
     return new_node;
 }
 
+bool is_application_arg(Token token) {
+    switch (token.token_type) {
+        case IDENTIFIER:
+        case INTEGER:
+        case REAL:
+        case OPEN_BRACKET:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
+    print_parse_tree(*lhs, 0);
+    if (lhs->type.base != FUNCTION_T) {
+        fprintf(stderr, "Cannot apply a non-function expression at line %d, col %d!\n", lhs->start_line, lhs->start_col);
+        exit(-1);
+    }
+
+    if (!assert_type_eq(*lhs->type.param_type, rhs->type)) {
+        fprintf(stderr,
+            "Function expected argument of type %s, but received %s at line %d, col %d!\n",
+            get_type_str(*lhs->type.param_type),
+            get_type_str(rhs->type),
+            lhs->start_line, lhs->start_col
+        );
+
+        exit(EXIT_FAILURE);
+    }
+    
+    ParseNode* node = malloc(sizeof(*node));
+    if (node == NULL) {
+        fprintf(stderr, "Could not allocate parse node at line %d, col %d\n", lhs->start_line, lhs->start_col);
+        exit(-1);
+    }
+
+    node->node_type = BINARY_OP_N;
+    node->type = *lhs->type.child;
+
+    node->start_line = lhs->start_line;
+    node->start_col = lhs->start_col;
+    node->end_line = rhs->end_line;
+    node->end_col = rhs->end_col;
+
+    node->traits.binary_op = APPLY_PO;
+    node->traits.binary_left = lhs;
+    node->traits.binary_right = rhs;
+
+    return node;
+}
+
 /**
  * @brief Uses pratt parsing to parse expressions
  * 
@@ -459,6 +517,15 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
     // Run the main body of the pratt parser
     while (true) {
         next = peek_token(*tokens, 1);
+        if (is_application_arg(next)) {
+            if (binding_table[APPLY_PO].left < min_bp)
+                break;
+
+            ParseNode* rhs = parse_expr(tokens, binding_table[APPLY_PO].right);
+            lhs = new_application_node(lhs, rhs);
+            continue;
+        }
+
         int op = get_parser_op(next);
         if (op < 0) 
             break;

@@ -31,6 +31,7 @@ typedef enum : int {
     NOT_PO,
     DESTRUCT_PO,
     CONDITIONAL_PO,
+    APPLY_PO,
     UNKNOWN_PO = -1
 } ParserOperation;
 
