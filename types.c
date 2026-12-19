@@ -20,7 +20,7 @@ void init_symbol_table(int64_t size) {
     }
 }
 
-void add_symbol(uint32_t line, uint32_t col, ParseType type, char* symbol_name) {
+void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name) {
     // Create and initialize the new symbol in memory
     SymbolTableRow new_symbol = { 
         line, col, type, 
@@ -45,20 +45,24 @@ void add_symbol(uint32_t line, uint32_t col, ParseType type, char* symbol_name) 
     symbolTable.length++;
 }
 
-void remove_symbol(char* symbol_name) {
+void remove_symbol(const char* symbol_name) {
     if (symbolTable.length <= 0)
         return;
     
     uint64_t length = symbolTable.length - 1;
-    if (strcmp(symbolTable.symbols[length].symbol_name, symbol_name) == 0) {
-        free(symbolTable.symbols[length].symbol_name);
-        symbolTable.length--;
-        return;
-    }
-
     for (long int i = length; i >= 0; i--) {
+        if (symbolTable.symbols[i].symbol_name == NULL) {
+            if (i == symbolTable.length - 1) 
+                symbolTable.length--;
+            continue;
+        }
+
         if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) {
+            if (i == length)
+                symbolTable.length--;
+
             free(symbolTable.symbols[i].symbol_name);
+            symbolTable.symbols[i].symbol_name = NULL;
             return;
         }
     }
@@ -69,7 +73,9 @@ SymbolTableRow* get_symbol(char* symbol_name) {
         return NULL;
 
     for (long int i = symbolTable.length - 1; i >= 0; i--) {
-        if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) 
+        if (symbolTable.symbols[i].symbol_name == NULL)
+            continue;
+        else if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) 
             return &symbolTable.symbols[i];
     }
 
