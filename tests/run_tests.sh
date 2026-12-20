@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+set -e
+trap 'rm -f tempfile' EXIT
+
+echo "Running tests..."
+
+gcc lexer.c parser.c types.c tests/lexer/*.c tests/parser/*.c tests/*.c -std=c23 -w -o tests/temp_compiler
+tests/temp_compiler
+
+rm tests/temp_compiler
+
+echo "Tests complete!"

@@ -375,18 +375,18 @@ void print_tokens(TokenList tokens) {
  * @param file Pointer to the file to tokenise
  * @return TokenList* Vector of tokens found in the file
  */
-TokenList* tokenise(FILE* file) {
+TokenList* tokenise(void* input, int (*reader)(void*)) {
     // Initialise variables
     uint32_t line = 1,  token_line = 1;
     uint32_t col = 1,   token_col = 1;
-    char* repr = malloc(sizeof(char) * MAX_TOKEN_LENGTH);
+    char* repr = malloc(MAX_TOKEN_LENGTH);
     size_t repr_index = 0;
 
     TokenList* tokens = new_token_list(-1);
 
     // Scan each character in the file and tokenise it with a maximum munch approach
     int c;
-    while ((c = fgetc(file)) != EOF) {
+    while ((c = reader(input)) != EOF) {
         // Update the line and col for the next token if no token in progress
         if (repr_index == 0) {
             token_line = line;
@@ -454,4 +454,25 @@ TokenList* tokenise(FILE* file) {
     add_token(tokens, eop_token);
 
     return tokens;
+}
+
+static int read_file(void* input) {
+    return fgetc((FILE*) input);
+}
+
+TokenList* tokenise_file(void* file) {
+    return tokenise(file, read_file);
+}
+
+static int read_string(void* input) {
+    const char** cursor = input;
+    if (**cursor == '\0')
+        return EOF;
+
+    return (unsigned char) *(*cursor)++;
+}
+
+TokenList* tokenise_string(const char* str) {
+    const char* cursor = str;
+    return tokenise(&cursor, read_string);
 }

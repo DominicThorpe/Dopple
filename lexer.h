@@ -80,6 +80,7 @@ Token pop_token(TokenList* tokens);
 Token peek_token(TokenList tokens, uint64_t n);
 Token new_token(uint32_t line, uint32_t col, char* repr, TokenType t);
 void print_tokens(TokenList tokens);
-TokenList* tokenise(FILE* file);
+TokenList* tokenise_file(void* file);
+TokenList* tokenise_string(const char* str);
 
 #endif
