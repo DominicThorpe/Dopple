@@ -223,3 +223,9 @@ bool assert_return_type_eq(ParseType l, ParseType r) {
 
     return assert_type_eq(l, r);
 }
+
+void clear_table() {
+    for (size_t i = 0; i < symbolTable.length; i++) {
+        free(symbolTable.symbols[i].symbol_name);
+    }
+}

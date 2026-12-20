@@ -1,6 +1,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "types.h"
+#include "interpreter.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -23,11 +24,17 @@ int main(int argc, char *argv[]) {
     init_symbol_table(-1);
     TokenList* tokens = tokenise_file(file);
     ParseNode* node = parse(tokens);
+    Value result = interpret(node);
 
     fclose(file);
-    print_parse_tree(*node, 0);
+    // print_parse_tree(*node, 0);
 
     assert(tokens->pos == tokens->length - 1);
+
+    if (result.type == INT_V)
+        printf("%lld\n", result.state.int_v);
+    else
+        printf("%lf\n", result.state.real_v);
 
     return EXIT_SUCCESS;
 }

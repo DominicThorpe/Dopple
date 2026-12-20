@@ -84,5 +84,6 @@ void init_symbol_table(int64_t size);
 void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name);
 void remove_symbol(const char* symbol_name);
 SymbolTableRow* get_symbol(char* symbol_name);
+void clear_table();
 
 #endif

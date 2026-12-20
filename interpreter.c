@@ -1,0 +1,60 @@
+#include "interpreter.h"
+#include "parser.h"
+
+#include <stdlib.h>
+#include <stdio.h>
+
+Value new_int_value(uint64_t state) {
+    ValueState s;
+    s.int_v = state;
+    
+    Value v;
+    v.state = s;
+    v.type = INT_V;
+    return v;
+}
+
+Value new_float_value(double state) {
+    ValueState s;
+    s.real_v = state;
+    
+    Value v;
+    v.state = s;
+    v.type = REAL_V;
+    return v;
+}
+
+Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right) {
+    Value left_val = interpret(left);
+    Value right_val = interpret(right);
+
+    switch (op) {
+        case ADD_PO: return NUM_OP(left_val, right_val, +);
+        case SUB_PO: return NUM_OP(left_val, right_val, -);
+        case MUL_PO: return NUM_OP(left_val, right_val, *);
+        case DIV_PO: return NUM_OP(left_val, right_val, /);
+        default: 
+            fprintf(stderr, "Operator %d not yet implemented!", op);
+            exit(-1);
+    }
+}
+
+Value interpret(ParseNode* node) {
+    switch (node->node_type) {
+        case INTEGER_N: return new_int_value(node->traits.int_atom);
+        case FLOAT_N: return new_float_value(node->traits.real_atom);
+
+        case BINARY_OP_N:
+            ParserOperation op = node->traits.binary_op;
+            ParseNode* left = node->traits.binary_left;
+            ParseNode* right = node->traits.binary_right;
+            return interpret_binary_op(op, left, right);
+        
+        default:
+            fprintf(stderr, 
+                "Could not interpret node %u at line %llu, col %llu\n", 
+                node->node_type, node->start_line, node->start_col
+            );
+            exit(-1);
+    }
+}
