@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "value.h"
+
 /**
  * @brief Defines the default number of symbols that can be held by the symbol table before any resizing.
  */
@@ -20,7 +22,6 @@ typedef enum ParserTypes {
     BINARY_OP_N,
     INTEGER_N,
     FLOAT_N,
-    CONTINUATION_N,
     CONDITIONAL_N,
 } ParserTypes;
 
@@ -62,7 +63,7 @@ typedef struct {
     uint32_t col;
     ParseType type;
     char* symbol_name;
-    uint64_t scope_id;
+    Value* value;
 } SymbolTableRow;
 
 /**
@@ -81,7 +82,7 @@ char* get_type_str(ParseType t);
 bool assert_type_eq(ParseType l, ParseType r);
 bool assert_return_type_eq(ParseType l, ParseType r);
 void init_symbol_table(int64_t size);
-void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name);
+void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value);
 void remove_symbol(const char* symbol_name);
 SymbolTableRow* get_symbol(char* symbol_name);
 void clear_table();

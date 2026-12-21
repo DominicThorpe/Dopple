@@ -207,10 +207,10 @@ ParseType* parse_type(TokenList* tokens) {
  */
 ParseNode* parse_func_expr(TokenList* tokens, ParseType signature, const Token LET_TOKEN, const char* FUNC_ID) {
     // Add the function and the parameters to the symbol table so they can be used in the expression
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, signature, FUNC_ID);
+    add_symbol(LET_TOKEN.line, LET_TOKEN.col, signature, FUNC_ID, NULL);
     ParseType t = signature;
     while (t.param_type != NULL) {
-        add_symbol(t.start_line, t.start_col, *t.param_type, t.param_name);
+        add_symbol(t.start_line, t.start_col, *t.param_type, t.param_name, NULL);
         t = *t.child;
     }
 
@@ -278,7 +278,7 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     assert_token_type(DOT_TOKEN, STOP);
 
     // Parse the continuation with this variable in context
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr);
+    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
     ParseNode* continuation = parse(tokens);
     remove_symbol(IDENTIFIER_TOKEN.repr);
 

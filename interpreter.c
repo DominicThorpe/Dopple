@@ -1,5 +1,6 @@
 #include "interpreter.h"
 #include "parser.h"
+#include "types.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -44,11 +45,30 @@ Value interpret(ParseNode* node) {
         case INTEGER_N: return new_int_value(node->traits.int_atom);
         case FLOAT_N: return new_float_value(node->traits.real_atom);
 
+        case IDENTIFIER_N: {
+            SymbolTableRow* symbol = get_symbol(node->traits.identifier);
+            if (symbol != NULL)
+                return *symbol->value;
+
+            fprintf(stderr, 
+                "Could not find identifier %s in scope at line %llu, col %llu!\n", 
+                node->traits.identifier, node->start_line, node->start_col
+            );
+            exit(-1);
+        }
+
         case BINARY_OP_N:
             ParserOperation op = node->traits.binary_op;
             ParseNode* left = node->traits.binary_left;
             ParseNode* right = node->traits.binary_right;
             return interpret_binary_op(op, left, right);
+        
+        case ASSIGNMENT_N:
+            Value expr_val = interpret(node->traits.assignment_expr);
+            add_symbol(node->start_line, node->start_col, *node->traits.assignment_type, node->traits.var_name, &expr_val);
+            Value continuation = interpret(node->traits.assignment_cont);
+            remove_symbol(node->traits.var_name);
+            return continuation;
         
         default:
             fprintf(stderr, 

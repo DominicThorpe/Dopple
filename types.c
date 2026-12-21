@@ -16,7 +16,6 @@ void init_symbol_table(int64_t size) {
     size = size < 0 ? DEFAULT_SYMBOL_TABLE_BUFFER_SIZE : size;
     symbolTable.buffer_size = size;
     symbolTable.length = 0;
-    symbolTable.next_scope_id = 0;
 
     symbolTable.symbols = (SymbolTableRow*) malloc(sizeof(SymbolTableRow) * size);
     if (symbolTable.symbols == NULL) {
@@ -33,12 +32,12 @@ void init_symbol_table(int64_t size) {
  * @param type The type of the symbol
  * @param symbol_name The name of the symbol
  */
-void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name) {
+void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value) {
     // Create and initialize the new symbol in memory
     SymbolTableRow new_symbol = { 
         line, col, type, 
         calloc(strlen(symbol_name) + 1, sizeof(char)), 
-        symbolTable.next_scope_id 
+        value
     };
     memcpy(new_symbol.symbol_name, symbol_name, strlen(symbol_name) + 1);
 

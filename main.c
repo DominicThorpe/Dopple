@@ -24,6 +24,11 @@ int main(int argc, char *argv[]) {
     init_symbol_table(-1);
     TokenList* tokens = tokenise_file(file);
     ParseNode* node = parse(tokens);
+
+    // Clear and reset the symbol table before interpreting the result
+    clear_table();
+    init_symbol_table(-1);
+    assert(symbolTable.length == 0);
     Value result = interpret(node);
 
     fclose(file);
