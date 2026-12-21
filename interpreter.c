@@ -4,6 +4,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <math.h>
 
 Value new_int_value(uint64_t state) {
     ValueState s;
@@ -43,6 +44,14 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right)
         case EQ_PO: return CMP_OP(left_val, right_val, ==);
         case GT_PO: return CMP_OP(left_val, right_val, >);
         case LT_PO: return CMP_OP(left_val, right_val, <);
+
+        case MOD_PO: return left_val.type == INT_V ? 
+            (Value) { INT_V, { .int_v = left_val.state.int_v % right_val.state.int_v } } :
+            (Value) { REAL_V, { .real_v = fmod(left_val.state.real_v, right_val.state.real_v) } };
+
+        case POWER_PO: return left_val.type == INT_V ? 
+            (Value) { INT_V, { .int_v = powl(left_val.state.int_v, right_val.state.int_v) } } :
+            (Value) { REAL_V, { .real_v = pow(left_val.state.real_v, right_val.state.real_v) } };
 
         default: 
             fprintf(stderr, "Operator %d not yet implemented!", op);
