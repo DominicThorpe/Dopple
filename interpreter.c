@@ -62,6 +62,10 @@ Value interpret(ParseNode* node) {
             ParseNode* left = node->traits.binary_left;
             ParseNode* right = node->traits.binary_right;
             return interpret_binary_op(op, left, right);
+
+        case CONDITIONAL_N:
+            Value condition = interpret(node->traits.condition);
+            return TRUTHY(condition) ? interpret(node->traits.true_value) : interpret(node->traits.false_value);
         
         case ASSIGNMENT_N:
             Value expr_val = interpret(node->traits.assignment_expr);
