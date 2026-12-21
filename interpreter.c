@@ -34,6 +34,16 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right)
         case SUB_PO: return NUM_OP(left_val, right_val, -);
         case MUL_PO: return NUM_OP(left_val, right_val, *);
         case DIV_PO: return NUM_OP(left_val, right_val, /);
+
+        case AND_PO: return CMP_OP(left_val, right_val, &&);
+        case OR_PO: return CMP_OP(left_val, right_val, ||);
+        case GTE_PO: return CMP_OP(left_val, right_val, >=);
+        case LTE_PO: return CMP_OP(left_val, right_val, <=);
+        case NEQ_PO: return CMP_OP(left_val, right_val, !=);
+        case EQ_PO: return CMP_OP(left_val, right_val, ==);
+        case GT_PO: return CMP_OP(left_val, right_val, >);
+        case LT_PO: return CMP_OP(left_val, right_val, <);
+
         default: 
             fprintf(stderr, "Operator %d not yet implemented!", op);
             exit(-1);
