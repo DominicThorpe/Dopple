@@ -13,9 +13,7 @@ typedef struct ParseNode ParseNode;
  */
 typedef enum : int {
     ADD_PO,
-    POS_PO,
     SUB_PO,
-    NEG_PO,
     MUL_PO,
     DIV_PO,
     MOD_PO,
