@@ -54,7 +54,28 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right)
             (Value) { REAL_V, { .real_v = pow(left_val.state.real_v, right_val.state.real_v) } };
 
         default: 
-            fprintf(stderr, "Operator %d not yet implemented!", op);
+            fprintf(stderr, "Operator %d not yet implemented or is not a binary operator!", op);
+            exit(-1);
+    }
+}
+
+Value interpret_unary_op(ParserOperation op, ParseNode* arg) {
+    Value arg_value = interpret(arg);
+    switch (op) {
+        case NOT_PO: return arg_value.type == INT_V ?
+            (Value){ INT_V, { .int_v = ((arg_value).state.int_v > 0) ? 0 : 1 } } :
+            (Value){ INT_V, { .int_v = ((arg_value).state.real_v > 0) ? 0 : 1 } };
+
+        case ADD_PO: return arg_value.type == INT_V ?
+            (Value){ INT_V, { .int_v = llabs((arg_value).state.int_v) } } :
+            (Value){ REAL_V, { .real_v = fabs((arg_value).state.real_v) } };
+
+        case SUB_PO: return arg_value.type == INT_V ?
+            (Value){ INT_V, { .int_v = (-(arg_value).state.int_v) } } :
+            (Value){ REAL_V, { .real_v = (-(arg_value).state.real_v) } };
+        
+        default:
+            fprintf(stderr, "Operator %d not yet implemented or is not a unary operator!", op);
             exit(-1);
     }
 }
@@ -75,6 +96,9 @@ Value interpret(ParseNode* node) {
             );
             exit(-1);
         }
+
+        case UNARY_OP_N:
+            return interpret_unary_op(node->traits.unary_op, node->traits.unary_arg);
 
         case BINARY_OP_N:
             ParserOperation op = node->traits.binary_op;
