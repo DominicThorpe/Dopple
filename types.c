@@ -218,7 +218,7 @@ bool assert_type_eq(ParseType l, ParseType r) {
  */
 bool assert_return_type_eq(ParseType l, ParseType r) {
     if (l.base == FUNCTION_T)
-        return assert_return_type_eq(*l.child, r);
+        return assert_return_type_eq(*l.child, *r.child);
 
     return assert_type_eq(l, r);
 }

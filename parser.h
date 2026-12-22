@@ -52,6 +52,11 @@ typedef union {
         struct ParseNode* assignment_cont;
     };
 
+    struct {
+        char* param_name;
+        struct ParseNode* func_body;
+    };
+
     /**
      * @brief Describes a conditional structure of the form 
      * `CONDITIONAL := if <EXPRESSION> then <EXPRESSION> else <EXPRESSION>`

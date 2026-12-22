@@ -22,6 +22,7 @@ typedef enum ParserTypes {
     BINARY_OP_N,
     INTEGER_N,
     FLOAT_N,
+    FUNCTION_N,
     CONDITIONAL_N,
 } ParserTypes;
 

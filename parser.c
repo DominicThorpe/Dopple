@@ -78,6 +78,11 @@ void print_parse_tree(ParseNode tree, size_t depth) {
             print_parse_tree(*tree.traits.assignment_cont, depth + 1);
             break;
 
+        case FUNCTION_N:
+            printf("FUNC %s: %s\n", tree.traits.param_name, get_type_str(tree.type));
+            print_parse_tree(*tree.traits.func_body, depth + 1);
+            break;
+
         case UNARY_OP_N:
             printf("OP: %s\n", get_op_str(tree.traits.unary_op));
             print_parse_tree(*tree.traits.unary_arg, depth + 1);
@@ -205,26 +210,27 @@ ParseType* parse_type(TokenList* tokens) {
  * 
  * @todo Add anonymous functions, maybe of the form `ANON := \ <IDENTIFIER> :: <TYPE> = <EXPRESSION>`
  */
-ParseNode* parse_func_expr(TokenList* tokens, ParseType signature, const Token LET_TOKEN, const char* FUNC_ID) {
-    // Add the function and the parameters to the symbol table so they can be used in the expression
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, signature, FUNC_ID, NULL);
-    ParseType t = signature;
-    while (t.param_type != NULL) {
-        add_symbol(t.start_line, t.start_col, *t.param_type, t.param_name, NULL);
-        t = *t.child;
-    }
+ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token LET_TOKEN) {
+    // Add symbol to symbol table externally
+    if (signature->base != FUNCTION_T)
+        return parse(tokens);
 
-    ParseNode* expression = parse(tokens);
+    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature->param_type, signature->param_name, NULL);
+    ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN);
+    remove_symbol(signature->param_name);
 
-    // Clean up the func and parameter symbols after the expression 
-    t = signature;
-    while (t.param_type != NULL) {
-        remove_symbol(t.param_name);
-        t = *t.child;
-    }
-
-    remove_symbol(FUNC_ID);
-    return expression;
+    ParseNode* node = malloc(sizeof(ParseNode));
+    *node = (ParseNode) {
+        .start_line = LET_TOKEN.line,
+        .start_col = LET_TOKEN.col,
+        .end_line = child_node->end_line,
+        .end_col = child_node->end_col,
+        .node_type = FUNCTION_N,
+        .type = (ParseType) { .base = FUNCTION_T, .param_type = signature->param_type, .child = signature->child },
+        .traits = (ParseTraits) { .param_name = signature->param_name, .func_body = child_node }
+    };
+    
+    return node;
 }
 
 /**
@@ -254,12 +260,17 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     assert_token_type(EQUALS_OP, EQUALS);
     
     // Permit recursion by only adding id to the symbol table if the type is a function so that functions
-    // can be defined in terms of themselves, but not variables.
+    // can be defined in terms of themselves, but not variables, when the variable is added to the table
+    // after parsing
     ParseNode* expression;
-    if (signature->base == FUNCTION_T)
-        expression = parse_func_expr(tokens, *signature, LET_TOKEN, IDENTIFIER_TOKEN.repr);
-    else
+    if (signature->base == FUNCTION_T) {
+        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+        expression = parse_func_expr(tokens, signature, LET_TOKEN);
+    }
+    else {
         expression = parse(tokens);
+        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+    }
 
     // Typecheck that functions' expressions are the correct return type and that simple
     // variables have a correctly typed expression
@@ -276,9 +287,7 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
 
     const Token DOT_TOKEN = pop_token(tokens);
     assert_token_type(DOT_TOKEN, STOP);
-
-    // Parse the continuation with this variable in context
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+        
     ParseNode* continuation = parse(tokens);
     remove_symbol(IDENTIFIER_TOKEN.repr);
 

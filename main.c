@@ -24,22 +24,36 @@ int main(int argc, char *argv[]) {
     init_symbol_table(-1);
     TokenList* tokens = tokenise_file(file);
     ParseNode* node = parse(tokens);
+    assert(tokens->pos == tokens->length - 1);
+    print_parse_tree(*node, 0);
 
     // Clear and reset the symbol table before interpreting the result
     clear_table();
     init_symbol_table(-1);
     assert(symbolTable.length == 0);
     Value result = interpret(node);
+    printf("Finished\n");
 
     fclose(file);
-    // print_parse_tree(*node, 0);
 
-    assert(tokens->pos == tokens->length - 1);
 
-    if (result.type == INT_V)
-        printf("%lld\n", result.state.int_v);
-    else
-        printf("%lf\n", result.state.real_v);
+    switch (result.type) {
+        case INT_V:
+            printf("%lld\n", result.state.int_v);
+            break;
+        
+        case REAL_V:
+            printf("%lf\n", result.state.real_v);
+            break;
+
+        case FUNC_V:
+            printf("%s\n", get_type_str(result.state.func_v->type));
+            print_parse_tree(*result.state.func_v, 0);
+            break;
+        
+        default:
+            printf("Could not print type %d\n", result.type);
+    }
 
     return EXIT_SUCCESS;
 }
