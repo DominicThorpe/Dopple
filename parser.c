@@ -214,7 +214,7 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
     // Add symbol to symbol table externally
     if (signature->base != FUNCTION_T)
         return parse(tokens);
-    
+
     add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature->param_type, signature->param_name, NULL);
     ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN);
     remove_symbol(signature->param_name);
@@ -260,12 +260,17 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     assert_token_type(EQUALS_OP, EQUALS);
     
     // Permit recursion by only adding id to the symbol table if the type is a function so that functions
-    // can be defined in terms of themselves, but not variables.
+    // can be defined in terms of themselves, but not variables, when the variable is added to the table
+    // after parsing
     ParseNode* expression;
-    if (signature->base == FUNCTION_T)
+    if (signature->base == FUNCTION_T) {
+        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
         expression = parse_func_expr(tokens, signature, LET_TOKEN);
-    else
+    }
+    else {
         expression = parse(tokens);
+        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+    }
 
     // Typecheck that functions' expressions are the correct return type and that simple
     // variables have a correctly typed expression
@@ -282,9 +287,7 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
 
     const Token DOT_TOKEN = pop_token(tokens);
     assert_token_type(DOT_TOKEN, STOP);
-
-    // Parse the continuation with this variable in context
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+        
     ParseNode* continuation = parse(tokens);
     remove_symbol(IDENTIFIER_TOKEN.repr);
 
