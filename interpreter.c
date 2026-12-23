@@ -7,59 +7,21 @@
 #include <math.h>
 #include <string.h>
 
-#define INT_V(s) (Value) { .state = (ValueState) { .int_v = s }, .type = INT_V }
-#define REAL_V(s) (Value) { .state = (ValueState) { .real_v = s }, .type = REAL_V }
-#define FUNC_V(s) (Value) { .state = (ValueState) { .func_v = s }, .type = FUNC_V }
+Value new_func_val(ParseNode* body) {
+    Func_V value;
+    value.body = body;
+    value.environment = malloc(sizeof(SymbolTable));
+    memcpy(value.environment, &symbolTable, sizeof(SymbolTable));
 
-ParseNode* apply(ParseNode* left, ParseNode* right, const char* id) {
-    if (left->node_type == IDENTIFIER_N) {
-        if (strcmp(left->traits.identifier, id) == 0)
-            return right;
-
-        return left;
-    }
-
-    ParseNode* node = malloc(sizeof(ParseNode));
-    if (node == NULL) exit(-1);
-
-    *node = *left;
-    switch (node->node_type) {
-        case ASSIGNMENT_N:
-            node->traits.assignment_expr = apply(left->traits.assignment_expr, right, id);
-            if (strcmp(left->traits.var_name, id) != 0)
-                node->traits.assignment_cont = apply(left->traits.assignment_cont, right, id);
-            break;
-
-        case UNARY_OP_N:
-            node->traits.unary_arg = apply(left->traits.unary_arg, right, id);
-            break;
-
-        case BINARY_OP_N:
-            node->traits.binary_left = apply(left->traits.binary_left, right, id);
-            node->traits.binary_right = apply(left->traits.binary_right, right, id);
-            break;
-
-        case FUNCTION_N:
-            if (strcmp(left->traits.param_name, id) != 0)
-                node->traits.func_body = apply(left->traits.func_body, right, id);
-            break;
-
-        case CONDITIONAL_N:
-            node->traits.condition = apply(left->traits.condition, right, id);
-            node->traits.true_value = apply(left->traits.true_value, right, id);
-            node->traits.false_value = apply(left->traits.false_value, right, id);
-            break;
-
-        default:
-            break;
-    }
-
-    return node;
+    return (Value) { \
+        .state = (ValueState) { .func_v = value, },
+        .type = FUNC_V
+    };
 }
 
-Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right) {
-    Value left_val = interpret(left);
-    Value right_val = interpret(right);
+Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right, SymbolTable* symbols) {
+    Value left_val = interpret(left, symbols);
+    Value right_val = interpret(right, symbols);
 
     switch (op) {
         case ADD_PO: return NUM_OP(left_val, right_val, +);
@@ -86,13 +48,22 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right)
 
         case APPLY_PO:
             if (left_val.type != FUNC_V) {
-                fprintf(stderr, "Cannot apply a non-function value!\n");
+                fprintf(stderr, 
+                    "Cannot apply a non-function value at line %llu, col %llu!\n", 
+                    left->start_line, left->start_col
+                );
                 exit(EXIT_FAILURE);
             }
 
-            ParseNode* func = left_val.state.func_v;
-            ParseNode* body = apply(func->traits.func_body, right, func->traits.param_name);
-            return interpret(body);
+            ParseNode* func = left_val.state.func_v.body;
+            SymbolTable* local = copy_symbols(func->traits.symbols);
+            Value* argument = malloc(sizeof(Value));
+            if (argument == NULL)
+                exit(EXIT_FAILURE);
+
+            *argument = right_val;
+            add_symbol(local, right->start_line, right->start_col, right->type, func->traits.param_name, argument);
+            return interpret(func->traits.func_body, local);
 
         default: 
             fprintf(stderr, "Operator %d not yet implemented or is not a binary operator!", op);
@@ -100,8 +71,8 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right)
     }
 }
 
-Value interpret_unary_op(ParserOperation op, ParseNode* arg) {
-    Value arg_value = interpret(arg);
+Value interpret_unary_op(ParserOperation op, ParseNode* arg, SymbolTable* symbols) {
+    Value arg_value = interpret(arg, symbols);
     switch (op) {
         case NOT_PO: return arg_value.type == INT_V ?
             (Value){ INT_V, { .int_v = ((arg_value).state.int_v > 0) ? 0 : 1 } } :
@@ -121,14 +92,22 @@ Value interpret_unary_op(ParserOperation op, ParseNode* arg) {
     }
 }
 
-Value interpret(ParseNode* node) {
+Value interpret(ParseNode* node, SymbolTable* symbols) {
     switch (node->node_type) {
         case INTEGER_N: return INT_V(node->traits.int_atom);
         case FLOAT_N: return REAL_V(node->traits.real_atom);
-        case FUNCTION_N: return FUNC_V(node);
+
+        case FUNCTION_N:
+            ParseNode* func = malloc(sizeof(ParseNode));
+            if (func == NULL)
+                exit(EXIT_FAILURE);
+
+            *func = *node;
+            func->traits.symbols = copy_symbols(symbols);
+            return (Value) { .type = FUNC_V, .state.func_v.body = func };
 
         case IDENTIFIER_N: {
-            SymbolTableRow* symbol = get_symbol(node->traits.identifier);
+            SymbolTableRow* symbol = get_symbol(symbols, node->traits.identifier);
             if (symbol != NULL)
                 return *symbol->value;
 
@@ -140,24 +119,43 @@ Value interpret(ParseNode* node) {
         }
 
         case UNARY_OP_N:
-            return interpret_unary_op(node->traits.unary_op, node->traits.unary_arg);
+            return interpret_unary_op(node->traits.unary_op, node->traits.unary_arg, symbols);
 
         case BINARY_OP_N:
             ParserOperation op = node->traits.binary_op;
             ParseNode* left = node->traits.binary_left;
             ParseNode* right = node->traits.binary_right;
-            return interpret_binary_op(op, left, right);
+            return interpret_binary_op(op, left, right, symbols);
 
         case CONDITIONAL_N:
-            Value condition = interpret(node->traits.condition);
-            return TRUTHY(condition) ? interpret(node->traits.true_value) : interpret(node->traits.false_value);
+            Value condition = interpret(node->traits.condition, symbols);
+            return TRUTHY(condition) ? 
+                interpret(node->traits.true_value, symbols) : 
+                interpret(node->traits.false_value, symbols);
         
         case ASSIGNMENT_N:
-            Value expr_val = interpret(node->traits.assignment_expr);
-            add_symbol(node->start_line, node->start_col, *node->traits.assignment_type, node->traits.var_name, &expr_val);
-            Value continuation = interpret(node->traits.assignment_cont);
-            remove_symbol(node->traits.var_name);
-            return continuation;
+            ParseNode* expr = node->traits.assignment_expr;
+            Value* value = malloc(sizeof(Value));
+            if (value == NULL)
+                exit(EXIT_FAILURE);
+
+            if (expr->node_type != FUNCTION_N)
+                *value = interpret(expr, symbols);
+
+            add_symbol(
+                symbols,
+                node->start_line, node->start_col,
+                *node->traits.assignment_type,
+                node->traits.var_name,
+                value
+            );
+
+            if (expr->node_type == FUNCTION_N)
+                *value = interpret(expr, symbols);
+
+            Value result = interpret(node->traits.assignment_cont, symbols);
+            remove_symbol(symbols, node->traits.var_name);
+            return result;
         
         default:
             fprintf(stderr, 

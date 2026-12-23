@@ -55,6 +55,7 @@ typedef union {
     struct {
         char* param_name;
         struct ParseNode* func_body;
+        SymbolTable* symbols;
     };
 
     /**
@@ -124,8 +125,8 @@ struct ParseNode {
     ParseType type;
 };
 
-ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp);
-ParseNode* parse(TokenList* tokens);
+ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp);
+ParseNode* parse(TokenList* tokens, SymbolTable* symbols);
 void print_parse_tree(ParseNode tree, size_t depth);
 
 #endif

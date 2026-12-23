@@ -70,7 +70,7 @@ typedef struct {
 /**
  * @brief Represents all the symbols currently in scope in the program.
  */
-typedef struct {
+typedef struct SymbolTable {
     uint64_t buffer_size;
     uint32_t length;
     uint32_t next_scope_id;
@@ -82,10 +82,11 @@ extern SymbolTable symbolTable;
 char* get_type_str(ParseType t);
 bool assert_type_eq(ParseType l, ParseType r);
 bool assert_return_type_eq(ParseType l, ParseType r);
-void init_symbol_table(int64_t size);
-void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value);
-void remove_symbol(const char* symbol_name);
-SymbolTableRow* get_symbol(char* symbol_name);
-void clear_table();
+SymbolTable* init_symbol_table(int64_t size);
+void add_symbol(SymbolTable* symbols, uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value);
+void remove_symbol(SymbolTable* symbols, const char* symbol_name);
+SymbolTableRow* get_symbol(SymbolTable* symbols, char* symbol_name);
+void clear_table(SymbolTable* symbols);
+SymbolTable* copy_symbols(const SymbolTable* source);
 
 #endif

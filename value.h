@@ -2,6 +2,7 @@
 #define VALUE_H
 
 typedef struct ParseNode ParseNode;
+typedef struct SymbolTable SymbolTable;
 
 typedef enum {
     INT_V,
@@ -9,10 +10,15 @@ typedef enum {
     FUNC_V
 } ValueType;
 
+typedef struct {
+    ParseNode* body;
+    SymbolTable* environment;
+} Func_V; 
+
 typedef union {
     double real_v;
     int64_t int_v;
-    ParseNode* func_v;
+    Func_V func_v;
 } ValueState;
 
 typedef struct {

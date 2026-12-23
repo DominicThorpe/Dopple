@@ -210,14 +210,14 @@ ParseType* parse_type(TokenList* tokens) {
  * 
  * @todo Add anonymous functions, maybe of the form `ANON := \ <IDENTIFIER> :: <TYPE> = <EXPRESSION>`
  */
-ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token LET_TOKEN) {
+ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token LET_TOKEN, SymbolTable* symbols) {
     // Add symbol to symbol table externally
     if (signature->base != FUNCTION_T)
-        return parse(tokens);
+        return parse(tokens, symbols);
 
-    add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature->param_type, signature->param_name, NULL);
-    ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN);
-    remove_symbol(signature->param_name);
+    add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature->param_type, signature->param_name, NULL);
+    ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN, symbols);
+    remove_symbol(symbols, signature->param_name);
 
     ParseNode* node = malloc(sizeof(ParseNode));
     *node = (ParseNode) {
@@ -227,9 +227,14 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
         .end_col = child_node->end_col,
         .node_type = FUNCTION_N,
         .type = (ParseType) { .base = FUNCTION_T, .param_type = signature->param_type, .child = signature->child },
-        .traits = (ParseTraits) { .param_name = signature->param_name, .func_body = child_node }
+        .traits = (ParseTraits) { 
+            .param_name = signature->param_name, 
+            .func_body = child_node,
+            .symbols = malloc(sizeof(SymbolTable)) 
+        }
     };
-    
+
+    memcpy(node->traits.symbols, symbols, sizeof(*symbols));
     return node;
 }
 
@@ -244,7 +249,7 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
  * 
  * @warning Will exit the program if a syntax error is found.
  */
-ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
+ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token LET_TOKEN) {
     // Pop the let token
     assert_token_type(LET_TOKEN, LET_KEYWORD);
 
@@ -264,12 +269,12 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     // after parsing
     ParseNode* expression;
     if (signature->base == FUNCTION_T) {
-        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
-        expression = parse_func_expr(tokens, signature, LET_TOKEN);
+        add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+        expression = parse_func_expr(tokens, signature, LET_TOKEN, symbols);
     }
     else {
-        expression = parse(tokens);
-        add_symbol(LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
+        expression = parse(tokens, symbols);
+        add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
     }
 
     // Typecheck that functions' expressions are the correct return type and that simple
@@ -288,8 +293,8 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
     const Token DOT_TOKEN = pop_token(tokens);
     assert_token_type(DOT_TOKEN, STOP);
         
-    ParseNode* continuation = parse(tokens);
-    remove_symbol(IDENTIFIER_TOKEN.repr);
+    ParseNode* continuation = parse(tokens, symbols);
+    remove_symbol(symbols, IDENTIFIER_TOKEN.repr);
 
     ParseTraits traits;
     traits.var_name = IDENTIFIER_TOKEN.repr;
@@ -317,7 +322,7 @@ ParseNode* parse_assignment(TokenList* tokens, const Token LET_TOKEN) {
  * 
  * @warning Will terminate the program if a non-literal token is found
  */
-ParseNode* parse_literal(Token token) {
+ParseNode* parse_literal(Token token, SymbolTable* symbols) {
     // Initialise and populate a node to represent the literal
     ParseType type = { -1, NULL, NULL, NULL, token.line, token.col, token.line, token.col + token.length };
     ParseNode* node = (ParseNode*) malloc(sizeof(ParseNode));
@@ -337,7 +342,7 @@ ParseNode* parse_literal(Token token) {
         node->type.base = REAL_T;
         node->node_type = FLOAT_N;
     } else if (token.token_type == IDENTIFIER) {
-        SymbolTableRow* symbol = get_symbol(token.repr);
+        SymbolTableRow* symbol = get_symbol(symbols, token.repr);
         if (symbol == NULL) {
             fprintf(stderr, "Undefined variable %s at line %d, col %d!\n", token.repr, token.line, token.col);
             exit(-1);
@@ -483,8 +488,8 @@ ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
  * @param t The original if token used to locate this node
  * @return ParseNode* 
  */
-ParseNode* parse_conditional(TokenList* tokens, Token t) {
-    ParseNode* condition = parse_expr(tokens, 0);
+ParseNode* parse_conditional(TokenList* tokens, Token t, SymbolTable* symbols) {
+    ParseNode* condition = parse_expr(symbols, tokens, 0);
     if (condition->type.base != INTEGER_T && condition->type.base != REAL_T) {
         fprintf(stderr, "Condition is not an integer at line %llu, col %llu!", condition->start_line, condition->start_col);
         exit(-1);
@@ -492,11 +497,11 @@ ParseNode* parse_conditional(TokenList* tokens, Token t) {
 
     Token next = pop_token(tokens);
     assert_token_type(next, THEN_KEYWORD);
-    ParseNode* true_branch = parse_expr(tokens, 0);
+    ParseNode* true_branch = parse_expr(symbols, tokens, 0);
 
     next = pop_token(tokens);
     assert_token_type(next, ELSE_KEYWORD);
-    ParseNode* false_branch = parse_expr(tokens, 0);
+    ParseNode* false_branch = parse_expr(symbols, tokens, 0);
 
     ParseTraits traits;
     traits.condition = condition;
@@ -594,25 +599,25 @@ ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
  * 
  * @warning Will crash the program if an invalid expression is found
  */
-ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
+ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp) {
     Token next = pop_token(tokens);
 
     // Handle the special cases of prefix operators and parentheses
     ParseNode* lhs;
     if (next.token_type == OPEN_BRACKET) {
-        lhs = parse_expr(tokens, 0);
+        lhs = parse_expr(symbols, tokens, 0);
         next = pop_token(tokens);
         assert_token_type(next, CLOSE_BRACKET);
     } else if (next.token_type == NOT_KEYWORD || next.token_type == MINUS || next.token_type == PLUS) {
         int op = get_parser_op(next);
-        lhs = parse_expr(tokens, binding_table[op].right);
+        lhs = parse_expr(symbols, tokens, binding_table[op].right);
         lhs = new_unary_op_node(next, op, lhs);
     } else if (next.token_type == IF_KEYWORD) {
-        lhs = parse_conditional(tokens, next);
+        lhs = parse_conditional(tokens, next, symbols);
     } else if (next.token_type == LET_KEYWORD) {
-        lhs = parse_assignment(tokens, next);
+        lhs = parse_assignment(symbols, tokens, next);
     } else {
-        lhs = parse_literal(next);
+        lhs = parse_literal(next, symbols);
     }
 
     // Run the main body of the pratt parser
@@ -623,7 +628,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
             if (binding_table[APPLY_PO].left < min_bp)
                 break;
 
-            ParseNode* rhs = parse_expr(tokens, binding_table[APPLY_PO].right);
+            ParseNode* rhs = parse_expr(symbols, tokens, binding_table[APPLY_PO].right);
             lhs = new_application_node(lhs, rhs);
             continue;
         }
@@ -638,7 +643,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
         else
             pop_token(tokens);
 
-        ParseNode* rhs = parse_expr(tokens, bp.right);
+        ParseNode* rhs = parse_expr(symbols, tokens, bp.right);
         lhs = new_binary_op_node(op, lhs, rhs);
     }
 
@@ -651,7 +656,7 @@ ParseNode* parse_expr(TokenList* tokens, uint16_t min_bp) {
  * @param tokens The list of tokens to parse which is modified as a side-effect.
  * @return ParseNode* The root node of the produced parse tree.
  */
-ParseNode* parse(TokenList* tokens) {
+ParseNode* parse(TokenList* tokens, SymbolTable* symbols) {
     const Token NEXT_TOKEN = peek_token(*tokens, 1);
     switch (NEXT_TOKEN.token_type) {
         case LET_KEYWORD:
@@ -663,7 +668,7 @@ ParseNode* parse(TokenList* tokens) {
         case IF_KEYWORD:
         case MINUS:
         case PLUS:
-            return parse_expr(tokens, 0);
+            return parse_expr(symbols, tokens, 0);
         
         default:
             fprintf(

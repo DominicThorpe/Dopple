@@ -21,17 +21,21 @@ int main(int argc, char *argv[]) {
         exit(-1);
     }
 
-    init_symbol_table(-1);
+    SymbolTable* symbols = init_symbol_table(-1);
     TokenList* tokens = tokenise_file(file);
-    ParseNode* node = parse(tokens);
+    ParseNode* node = parse(tokens, symbols);
     assert(tokens->pos == tokens->length - 1);
     print_parse_tree(*node, 0);
 
-    // Clear and reset the symbol table before interpreting the result
-    clear_table();
-    init_symbol_table(-1);
+    printf("Finished parsing\n");
+
+    clear_table(symbols);
+    printf("Finished clearning\n");
+
+    symbols = init_symbol_table(-1);
     assert(symbolTable.length == 0);
-    Value result = interpret(node);
+    printf("Starting\n");
+    Value result = interpret(node, symbols);
     printf("Finished\n");
 
     fclose(file);
@@ -47,8 +51,8 @@ int main(int argc, char *argv[]) {
             break;
 
         case FUNC_V:
-            printf("%s\n", get_type_str(result.state.func_v->type));
-            print_parse_tree(*result.state.func_v, 0);
+            printf("%s\n", get_type_str(result.state.func_v.body->type));
+            print_parse_tree(*result.state.func_v.body, 0);
             break;
         
         default:

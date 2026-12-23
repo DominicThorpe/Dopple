@@ -12,16 +12,20 @@ SymbolTable symbolTable;
  * 
  * @param size The size of the symbol table, defaults to `DEFAULT_SYMBOL_TABLE_BUFFER_SIZE` if negative. 
  */
-void init_symbol_table(int64_t size) {
-    size = size < 0 ? DEFAULT_SYMBOL_TABLE_BUFFER_SIZE : size;
-    symbolTable.buffer_size = size;
-    symbolTable.length = 0;
+SymbolTable* init_symbol_table(int64_t size) {
+    SymbolTable* table = malloc(sizeof(SymbolTable));
 
-    symbolTable.symbols = (SymbolTableRow*) malloc(sizeof(SymbolTableRow) * size);
-    if (symbolTable.symbols == NULL) {
+    size = size < 0 ? DEFAULT_SYMBOL_TABLE_BUFFER_SIZE : size;
+    table->buffer_size = size;
+    table->length = 0;
+
+    table->symbols = (SymbolTableRow*) calloc(size, sizeof(SymbolTableRow));
+    if (table == NULL || table->symbols == NULL) {
         fprintf(stderr, "Could not initialise symbol table of size %lld!\n", size);
         exit(-1);
     }
+
+    return table;
 }
 
 /**
@@ -32,29 +36,29 @@ void init_symbol_table(int64_t size) {
  * @param type The type of the symbol
  * @param symbol_name The name of the symbol
  */
-void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value) {
+void add_symbol(SymbolTable* table, uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value) {
     // Create and initialize the new symbol in memory
     SymbolTableRow new_symbol = { 
         line, col, type, 
         calloc(strlen(symbol_name) + 1, sizeof(char)), 
         value
     };
-    memcpy(new_symbol.symbol_name, symbol_name, strlen(symbol_name) + 1);
+    strcpy(new_symbol.symbol_name, symbol_name);
 
     // Resize the list if necessary by doubling capacity
-    if (symbolTable.length + 1 >= symbolTable.buffer_size) {
-        symbolTable.symbols = (SymbolTableRow*) realloc(symbolTable.symbols, sizeof(SymbolTableRow) * symbolTable.buffer_size * 2);
-        symbolTable.buffer_size *= 2;
+    if (table->length + 1 >= table->buffer_size) {
+        table->symbols = realloc(table->symbols, sizeof(SymbolTableRow) * table->buffer_size * 2);
+        table->buffer_size *= 2;
     }
 
-    if (symbolTable.symbols == NULL) {
-        fprintf(stderr, "Could not allocate symbol table buffer of size %llu!\n", symbolTable.buffer_size);
+    if (table->symbols == NULL) {
+        fprintf(stderr, "Could not allocate symbol table buffer of size %llu!\n", table->buffer_size);
         exit(-1);
     }
 
     // Add the token
-    symbolTable.symbols[symbolTable.length] = new_symbol;
-    symbolTable.length++;
+    table->symbols[table->length] = new_symbol;
+    table->length++;
 }
 
 /**
@@ -63,26 +67,26 @@ void add_symbol(uint32_t line, uint32_t col, ParseType type, const char* symbol_
  * 
  * @param symbol_name The name of the symbol to remove
  */
-void remove_symbol(const char* symbol_name) {
-    if (symbolTable.length <= 0)
+void remove_symbol(SymbolTable* table, const char* symbol_name) {
+    if (table->length <= 0)
         return;
     
-    uint32_t length = symbolTable.length - 1;
+    uint32_t length = table->length - 1;
     for (int64_t i = length; i >= 0; i--) {
         // Remove null elems at the end of the symbol table and reduce length counter 
-        if (symbolTable.symbols[i].symbol_name == NULL) {
-            if (i == symbolTable.length - 1) 
-                symbolTable.length--;
+        if (table->symbols[i].symbol_name == NULL) {
+            if (i == table->length - 1) 
+                table->length--;
             continue;
         }
 
         // Remove symbol if found and decrement length if symbol is at the end of the buffer
-        if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) {
+        if (strcmp(table->symbols[i].symbol_name, symbol_name) == 0) {
             if (i == length)
-                symbolTable.length--;
+                table->length--;
 
-            free(symbolTable.symbols[i].symbol_name);
-            symbolTable.symbols[i].symbol_name = NULL;
+            free(table->symbols[i].symbol_name);
+            table->symbols[i].symbol_name = NULL;
             return;
         }
     }
@@ -94,15 +98,15 @@ void remove_symbol(const char* symbol_name) {
  * @param symbol_name Name of the symbol to get
  * @return SymbolTableRow* 
  */
-SymbolTableRow* get_symbol(char* symbol_name) {
-    if (symbolTable.length <= 0)
+SymbolTableRow* get_symbol(SymbolTable* symbols, char* symbol_name) {
+    if (symbols->length <= 0)
         return NULL;
 
-    for (long int i = symbolTable.length - 1; i >= 0; i--) {
-        if (symbolTable.symbols[i].symbol_name == NULL)
+    for (long int i = symbols->length - 1; i >= 0; i--) {
+        if (symbols->symbols[i].symbol_name == NULL)
             continue;
-        else if (strcmp(symbolTable.symbols[i].symbol_name, symbol_name) == 0) 
-            return &symbolTable.symbols[i];
+        else if (strcmp(symbols->symbols[i].symbol_name, symbol_name) == 0) 
+            return &symbols->symbols[i];
     }
 
     return NULL;
@@ -223,8 +227,34 @@ bool assert_return_type_eq(ParseType l, ParseType r) {
     return assert_type_eq(l, r);
 }
 
-void clear_table() {
+void clear_table(SymbolTable* symbols) {
     for (size_t i = 0; i < symbolTable.length; i++) {
         free(symbolTable.symbols[i].symbol_name);
     }
+
+    free(symbolTable.symbols);
+    free(symbols);
+}
+
+SymbolTable* copy_symbols(const SymbolTable* source) {
+    SymbolTable* copy = init_symbol_table(source->buffer_size);
+    *copy = *source;
+    copy->symbols = calloc(source->buffer_size, sizeof(SymbolTableRow));
+    if (copy->symbols == NULL)
+        exit(EXIT_FAILURE);
+
+    for (size_t i = 0; i < source->length; i++) {
+        copy->symbols[i] = source->symbols[i];
+
+        const char* name = source->symbols[i].symbol_name;
+        if (name != NULL) {
+            copy->symbols[i].symbol_name = malloc(strlen(name) + 1);
+            if (copy->symbols[i].symbol_name == NULL)
+                exit(EXIT_FAILURE);
+
+            strcpy(copy->symbols[i].symbol_name, name);
+        }
+    }
+
+    return copy;
 }
