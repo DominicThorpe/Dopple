@@ -31,10 +31,12 @@ SymbolTable* init_symbol_table(int64_t size) {
 /**
  * @brief Adds the given symbol to the symbol table at the end; will resize the vector's buffer if full.
  * 
+ * @param table The symbol table the new symbol should be added to
  * @param line The line on which the symbol is defined.
  * @param col The column on which the symbol is defined.
  * @param type The type of the symbol
  * @param symbol_name The name of the symbol
+ * @param value The value (NULL if irrelevant) which the symbol currently represents
  */
 void add_symbol(SymbolTable* table, uint32_t line, uint32_t col, ParseType type, const char* symbol_name, Value* value) {
     // Create and initialize the new symbol in memory
@@ -65,6 +67,7 @@ void add_symbol(SymbolTable* table, uint32_t line, uint32_t col, ParseType type,
  * @brief Removes the given symbol from the table and reduces the length counter by n where n is the number of null
  * positions at the end of the symbol table's buffer, but does not resize the buffer.
  * 
+ * @param table The table the symbol should be removed from
  * @param symbol_name The name of the symbol to remove
  */
 void remove_symbol(SymbolTable* table, const char* symbol_name) {
@@ -93,8 +96,9 @@ void remove_symbol(SymbolTable* table, const char* symbol_name) {
 }
 
 /**
- * @brief Get the symbol with the name specified.
+ * @brief Get the symbol with the name specified, or NULL if symbol could not be found
  * 
+ * @param symbols The table to get the symbol from
  * @param symbol_name Name of the symbol to get
  * @return SymbolTableRow* 
  */
@@ -236,13 +240,21 @@ void clear_table(SymbolTable* symbols) {
     free(symbols);
 }
 
+/**
+ * @brief Create a deep copy of the given symbol table and copy over copies of its symbols.
+ * 
+ * @param source The table which needs to be copied.
+ * @return SymbolTable* 
+ */
 SymbolTable* copy_symbols(const SymbolTable* source) {
+    // Create the shallow copy of the symbols table
     SymbolTable* copy = init_symbol_table(source->buffer_size);
     *copy = *source;
     copy->symbols = calloc(source->buffer_size, sizeof(SymbolTableRow));
     if (copy->symbols == NULL)
         exit(EXIT_FAILURE);
 
+    // Copy the symbols one by one into the new table
     for (size_t i = 0; i < source->length; i++) {
         copy->symbols[i] = source->symbols[i];
 

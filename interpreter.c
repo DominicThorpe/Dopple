@@ -7,6 +7,13 @@
 #include <math.h>
 #include <string.h>
 
+/**
+ * @brief Creates a new `Value` struct representing a partially-applied function from a given parse 
+ * node representing a function.
+ * 
+ * @param body The body of the function being represented. 
+ * @return Value 
+ */
 Value new_func_val(ParseNode* body) {
     Func_V value;
     value.body = body;
@@ -19,6 +26,15 @@ Value new_func_val(ParseNode* body) {
     };
 }
 
+/**
+ * @brief Performs a binary operation on the given arguments and returns the result.
+ * 
+ * @param op The operation to perform.
+ * @param left The left hand operand.
+ * @param right The right hand operand.
+ * @param symbols The environment in which to run the interpretation.
+ * @return Value 
+ */
 Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right, SymbolTable* symbols) {
     Value left_val = interpret(left, symbols);
     Value right_val = interpret(right, symbols);
@@ -71,6 +87,14 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right,
     }
 }
 
+/**
+ * @brief Interprets a given unaru operation and gives the resulting value.
+ * 
+ * @param op The operation to perform.
+ * @param arg The value, or sub-tree of nodes, on which to perform the operation.
+ * @param symbols The environment in which to interpret the operation.
+ * @return Value 
+ */
 Value interpret_unary_op(ParserOperation op, ParseNode* arg, SymbolTable* symbols) {
     Value arg_value = interpret(arg, symbols);
     switch (op) {
@@ -92,6 +116,13 @@ Value interpret_unary_op(ParserOperation op, ParseNode* arg, SymbolTable* symbol
     }
 }
 
+/**
+ * @brief Interprets the given node using the given environment and returns the value thereof
+ * 
+ * @param node The node to interpret, including its child nodes.
+ * @param symbols The environment in which the node is to be interpreted.
+ * @return Value 
+ */
 Value interpret(ParseNode* node, SymbolTable* symbols) {
     switch (node->node_type) {
         case INTEGER_N: return INT_V(node->traits.int_atom);
