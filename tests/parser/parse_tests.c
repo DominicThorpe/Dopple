@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>
+#include <assert.h>
 
 #include "parse_tests.h"
 #include "../../parser.h"
@@ -55,10 +56,10 @@ void test_parser(const char* name, char src[], const ExpectedNode expected[], si
     }
 
     if (pid == 0) {
-        init_symbol_table(-1);
+        SymbolTable* symbols = init_symbol_table(-1);
 
         TokenList* tokens = tokenise_string(src);
-        ParseNode* tree = parse(tokens);
+        ParseNode* tree = parse(tokens, symbols);
 
         // Ensure that the entire program was consumed
         if (tokens->pos >= tokens->length ||
