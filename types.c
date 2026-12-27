@@ -232,11 +232,11 @@ bool assert_return_type_eq(ParseType l, ParseType r) {
 }
 
 void clear_table(SymbolTable* symbols) {
-    for (size_t i = 0; i < symbolTable.length; i++) {
-        free(symbolTable.symbols[i].symbol_name);
+    for (size_t i = 0; i < symbols->length; i++) {
+        free(symbols->symbols[i].symbol_name);
     }
 
-    free(symbolTable.symbols);
+    free(symbols->symbols);
     free(symbols);
 }
 
