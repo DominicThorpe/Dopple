@@ -24,7 +24,11 @@ int main(int argc, char *argv[]) {
     SymbolTable* symbols = init_symbol_table(-1);
     TokenList* tokens = tokenise_file(file);
     ParseNode* node = parse(tokens, symbols);
-    assert(tokens->pos == tokens->length - 1);
+    if (tokens->pos != tokens->length - 1) {
+        fprintf(stderr, "Expected EOF, got %d\n", tokens->elems[tokens->length].token_type);
+        exit(EXIT_FAILURE);
+    }
+
     print_parse_tree(*node, 0);
 
     printf("Finished parsing\n");
@@ -34,6 +38,7 @@ int main(int argc, char *argv[]) {
 
     symbols = init_symbol_table(-1);
     assert(symbolTable.length == 0);
+    
     printf("Starting\n");
     Value result = interpret(node, symbols);
     printf("Finished\n");

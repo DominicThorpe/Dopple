@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #define INT(v)   { .node_type = INTEGER_N, .int_value = (v) }
+#define FUNC(v)  { .node_type = FUNCTION_N, .identifier = (v) }
 #define REAL(v)  { .node_type = FLOAT_N, .real_value = (v) }
 #define ID(v)    { .node_type = IDENTIFIER_N, .identifier = (v) }
 #define BIN(v)   { .node_type = BINARY_OP_N, .op = (v) }

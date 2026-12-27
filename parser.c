@@ -219,6 +219,11 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
     ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN, symbols);
     remove_symbol(symbols, signature->param_name);
 
+    if (!assert_type_eq(*signature->child, child_node->type)) {
+        fprintf(stderr, "Function does not return the correct type on line %d, col %d\n", LET_TOKEN.line, LET_TOKEN.col);
+        exit(-1);
+    }
+
     ParseNode* node = malloc(sizeof(ParseNode));
     *node = (ParseNode) {
         .start_line = LET_TOKEN.line,
@@ -279,10 +284,7 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
 
     // Typecheck that functions' expressions are the correct return type and that simple
     // variables have a correctly typed expression
-    if (
-        (signature->base == FUNCTION_T && !assert_return_type_eq(*signature, expression->type))
-        || (signature->base != FUNCTION_T && !assert_type_eq(*signature, expression->type))
-    ) {
+    if (!assert_type_eq(*signature, expression->type)) {
         fprintf(stderr, 
             "Value of type %s cannot be assigned to variable of type %s at line %d, col %d\n",
             get_type_str(*signature), get_type_str(expression->type), LET_TOKEN.line, LET_TOKEN.col
@@ -335,11 +337,11 @@ ParseNode* parse_literal(Token token, SymbolTable* symbols) {
     char* ENDPTR = token.repr + token.length - 1;
     if (token.token_type == INTEGER) {
         node->traits.int_atom = strtol(token.repr, &ENDPTR, 10);
-        node->type.base = INTEGER_T;
+        node->type = (ParseType) { INTEGER_T, .child = NULL, .param_type = NULL };
         node->node_type = INTEGER_N;
     } else if (token.token_type == REAL) {
         node->traits.real_atom = strtod(token.repr, &ENDPTR);
-        node->type.base = REAL_T;
+        node->type = (ParseType) { REAL_T, .child = NULL, .param_type = NULL };
         node->node_type = FLOAT_N;
     } else if (token.token_type == IDENTIFIER) {
         SymbolTableRow* symbol = get_symbol(symbols, token.repr);
@@ -415,7 +417,7 @@ ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs
     }
 
     // Binary comparative operations will always output an integer
-    ParseType node_type;
+    ParseType node_type = { 0 };
     switch (op) {
     case EQ_PO:
     case NEQ_PO:
@@ -507,6 +509,10 @@ ParseNode* parse_conditional(TokenList* tokens, Token t, SymbolTable* symbols) {
     traits.condition = condition;
     traits.true_value = true_branch;
     traits.false_value = false_branch;
+    if (!assert_type_eq(true_branch->type, false_branch->type)) {
+        fprintf(stderr, "Condition branches must have the same type %llu, col %llu!", condition->start_line, condition->start_col);
+        exit(-1);
+    }
 
     ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
     new_node->node_type = CONDITIONAL_N;

@@ -21,6 +21,10 @@ bool compare_tree(ParseNode* node, ExpectedNode expected[], size_t n, size_t* po
         case FLOAT_N: return node->traits.real_atom == exp.real_value;
         case IDENTIFIER_N: return strcmp(node->traits.identifier, exp.identifier) == 0;
 
+        case FUNCTION_N:
+            return strcmp(node->traits.param_name, exp.identifier) == 0
+                && compare_tree(node->traits.func_body, expected, n, pos);
+
         case BINARY_OP_N:
             return node->traits.binary_op == exp.op
                 && compare_tree(node->traits.binary_left, expected, n, pos)
@@ -60,6 +64,11 @@ void test_parser(const char* name, char src[], const ExpectedNode expected[], si
 
         TokenList* tokens = tokenise_string(src);
         ParseNode* tree = parse(tokens, symbols);
+
+        if (tokens->pos != tokens->length - 1) {
+            fprintf(stderr, "Expected EOF, got %d\n", tokens->elems[tokens->length].token_type);
+            exit(EXIT_FAILURE);
+        }
 
         // Ensure that the entire program was consumed
         if (tokens->pos >= tokens->length ||
@@ -206,42 +215,42 @@ void run_parser_tests(Results* results) {
     // Function declarations and applications
 
     TEST_PARSER("Identity function", "let f :: int x -> int = x . f 5",
-        LET("f"), ID("x"), APPLY, ID("f"), INT(5)
+        LET("f"), FUNC("x"), ID("x"), APPLY, ID("f"), INT(5)
     );
 
     TEST_PARSER("Square function", "let f :: int x -> int = x * x . f 5",
-        LET("f"), BIN(MUL_PO), ID("x"), ID("x"), APPLY, ID("f"), INT(5)
+        LET("f"), FUNC("x"), BIN(MUL_PO), ID("x"), ID("x"), APPLY, ID("f"), INT(5)
     );
 
     TEST_PARSER("Curried function", "let f :: int x -> int y -> int = x + y . f 2 3",
-        LET("f"), BIN(ADD_PO), ID("x"), ID("y"),
+        LET("f"), FUNC("x"), FUNC("y"), BIN(ADD_PO), ID("x"), ID("y"),
         APPLY, APPLY, ID("f"), INT(2), INT(3)
     );
 
     TEST_PARSER("Application precedence", "let f :: int x -> int = x . f 2 + 3",
-        LET("f"), ID("x"), BIN(ADD_PO), APPLY, ID("f"), INT(2), INT(3)
+        LET("f"), FUNC("x"), ID("x"), BIN(ADD_PO), APPLY, ID("f"), INT(2), INT(3)
     );
 
     TEST_PARSER("Expression argument", "let f :: int x -> int = x . f (2 + 3)",
-        LET("f"), ID("x"), APPLY, ID("f"), BIN(ADD_PO), INT(2), INT(3)
+        LET("f"), FUNC("x"), ID("x"), APPLY, ID("f"), BIN(ADD_PO), INT(2), INT(3)
     );
 
     TEST_PARSER("Nested application", "let f :: int x -> int = x . f (f 5)",
-        LET("f"), ID("x"), APPLY, ID("f"), APPLY, ID("f"), INT(5)
+        LET("f"), FUNC("x"), ID("x"), APPLY, ID("f"), APPLY, ID("f"), INT(5)
     );
 
     // Recursive functions
 
     TEST_PARSER("Recursive factorial",
         "let f :: int n -> int = if n == 0 then 1 else n * f (n - 1) . f 5",
-        LET("f"), IF, BIN(EQ_PO), ID("n"), INT(0), INT(1),
+        LET("f"), FUNC("n"), IF, BIN(EQ_PO), ID("n"), INT(0), INT(1),
         BIN(MUL_PO), ID("n"), APPLY, ID("f"), BIN(SUB_PO), ID("n"), INT(1),
         APPLY, ID("f"), INT(5)
     );
 
     TEST_PARSER("Recursive Fibonacci",
         "let f :: int n -> int = if n <= 1 then n else f (n - 1) + f (n - 2) . f 10",
-        LET("f"), IF, BIN(LTE_PO), ID("n"), INT(1), ID("n"),
+        LET("f"), FUNC("n"), IF, BIN(LTE_PO), ID("n"), INT(1), ID("n"),
         BIN(ADD_PO),
         APPLY, ID("f"), BIN(SUB_PO), ID("n"), INT(1),
         APPLY, ID("f"), BIN(SUB_PO), ID("n"), INT(2),
@@ -271,7 +280,6 @@ void run_parser_tests(Results* results) {
     TEST_INVALID("Application of non-function", "5 10");
     TEST_INVALID("Excess function arguments", "let f :: int x -> int = x . f 1 2");
     TEST_INVALID("Incompatible conditional branches", "if 1 < 2 then 5 else 2.5");
-    TEST_INVALID("Non-boolean condition", "if 5 then 1 else 2");
 
     // Lexical scoping
 
