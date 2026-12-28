@@ -105,8 +105,7 @@ void* arena_alloc_aligned(ParseArena* arena, size_t size, size_t alignment) {
     uintptr_t offset = align_forward(curr_ptr, alignment);
     offset -= (uintptr_t)arena->arena;
 
-    printf("Offset: %lu\tSize: %lu\n", offset, arena->size);
-    if (offset + size >= arena->size) {
+    if (offset + size > arena->size) {
         arena->next = init_arena(arena->size * 2);
         arena->full = true;
         return arena_alloc_aligned(arena->next, size, alignment);
@@ -260,7 +259,7 @@ void assert_token_type(Token token, TokenType type) {
  * 
  * @warning Will exit the program if a syntax error is found.
  */
-ParseType* parse_type(TokenList* tokens) {
+ParseType* parse_type(TokenList* tokens, ParseArena* arena) {
     Token next_token = pop_token(tokens);
 
     // Get the type, which could be a parameter
@@ -275,16 +274,21 @@ ParseType* parse_type(TokenList* tokens) {
     else if (strcmp(next_token.repr, "void") == 0)
         base = VOID_T;
     else {
-        fprintf(stderr, "Found invalid base type '%s' on line %d, col %d!", next_token.repr, next_token.line, next_token.col);
+        fprintf(stderr, 
+            "Found invalid base type '%s' on line %d, col %d!", 
+            next_token.repr, next_token.line, next_token.col
+        );
         exit(-1);
     }
  
-    ParseType* base_type = (ParseType*) calloc(1, sizeof(*base_type));
-    base_type->base = base;
-    base_type->start_line = next_token.line, 
-    base_type->start_col = next_token.col,
-    base_type->end_line = next_token.line, 
-    base_type->end_col = next_token.col + next_token.length;
+    ParseType* base_type = (ParseType*) alloc_arena(arena, sizeof(*base_type));
+    *base_type = (ParseType) {
+        .base = base,
+        .start_line = next_token.line,
+        .start_col = next_token.col,
+        .end_line = next_token.line,
+        .end_col = next_token.col + next_token.length
+    };
     
     // This is not a function signature
     next_token = peek_token(*tokens, 1);
@@ -296,7 +300,7 @@ ParseType* parse_type(TokenList* tokens) {
     if (next_token.token_type == IDENTIFIER) {
         next_token = pop_token(tokens);
         if (strcmp(next_token.repr, "_") != 0) {
-            param_id = calloc(strlen(next_token.repr) + 1, sizeof(char));
+            param_id = alloc_arena(arena, strlen(next_token.repr) + 1);
             strcpy(param_id, next_token.repr);
         }
     }
@@ -305,8 +309,8 @@ ParseType* parse_type(TokenList* tokens) {
     assert_token_type(next_token, RIGHT_ARROW);
 
     // This is a function signature
-    ParseType* child = parse_type(tokens);
-    ParseType* type = (ParseType*) malloc(sizeof(ParseType));
+    ParseType* child = parse_type(tokens, arena);
+    ParseType* type = (ParseType*) alloc_arena(arena, sizeof(*base_type));
     type->base = FUNCTION_T; 
     type->param_type = base_type;
     type->child = child;
@@ -331,13 +335,13 @@ ParseType* parse_type(TokenList* tokens) {
  * 
  * @todo Add anonymous functions, maybe of the form `ANON := \ <IDENTIFIER> :: <TYPE> = <EXPRESSION>`
  */
-ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token LET_TOKEN, SymbolTable* symbols) {
+ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token LET_TOKEN, SymbolTable* symbols, ParseArena* arena) {
     // Add symbol to symbol table externally
     if (signature->base != FUNCTION_T || signature->param_name == NULL)
-        return parse(tokens, symbols);
+        return parse(tokens, symbols, arena);
 
     add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature->param_type, signature->param_name, NULL);
-    ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN, symbols);
+    ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN, symbols, arena);
     remove_symbol(symbols, signature->param_name);
 
     if (!assert_type_eq(*signature->child, child_node->type)) {
@@ -345,7 +349,7 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
         exit(-1);
     }
 
-    ParseNode* node = malloc(sizeof(ParseNode));
+    ParseNode* node = malloc_node(arena);
     *node = (ParseNode) {
         .start_line = LET_TOKEN.line,
         .start_col = LET_TOKEN.col,
@@ -356,11 +360,10 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
         .traits = (ParseTraits) { 
             .param_name = signature->param_name, 
             .func_body = child_node,
-            .symbols = malloc(sizeof(SymbolTable)) 
+            .symbols = copy_symbols(symbols) // TODO: manage this allocation
         }
     };
 
-    memcpy(node->traits.symbols, symbols, sizeof(*symbols));
     return node;
 }
 
@@ -375,7 +378,7 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
  * 
  * @warning Will exit the program if a syntax error is found.
  */
-ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token LET_TOKEN) {
+ParseNode* parse_assignment(SymbolTable* symbols, ParseArena* arena, TokenList* tokens, const Token LET_TOKEN) {
     // Pop the let token
     assert_token_type(LET_TOKEN, LET_KEYWORD);
 
@@ -385,7 +388,7 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     const Token TYPE_MARKER = pop_token(tokens);
     assert_token_type(TYPE_MARKER, DOUBLE_COLON);
 
-    ParseType* signature = parse_type(tokens);
+    ParseType* signature = parse_type(tokens, arena);
 
     const Token EQUALS_OP = pop_token(tokens);
     assert_token_type(EQUALS_OP, EQUALS);
@@ -396,10 +399,10 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     ParseNode* expression;
     if (signature->base == FUNCTION_T && signature->param_name != NULL) {
         add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
-        expression = parse_func_expr(tokens, signature, LET_TOKEN, symbols);
+        expression = parse_func_expr(tokens, signature, LET_TOKEN, symbols, arena);
     }
     else {
-        expression = parse(tokens, symbols);
+        expression = parse(tokens, symbols, arena);
         add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
     }
 
@@ -416,7 +419,7 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     const Token DOT_TOKEN = pop_token(tokens);
     assert_token_type(DOT_TOKEN, STOP);
         
-    ParseNode* continuation = parse(tokens, symbols);
+    ParseNode* continuation = parse(tokens, symbols, arena);
     remove_symbol(symbols, IDENTIFIER_TOKEN.repr);
 
     ParseTraits traits;
@@ -424,11 +427,12 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     traits.assignment_expr = expression;
     traits.assignment_cont = continuation;
 
-    char* var_name = calloc(strlen(IDENTIFIER_TOKEN.repr) + 1, sizeof(char));
+    // char* var_name = calloc(strlen(IDENTIFIER_TOKEN.repr) + 1, sizeof(char));
+    char* var_name = alloc_arena(arena, strlen(IDENTIFIER_TOKEN.repr) + 1);
     strcpy(var_name, IDENTIFIER_TOKEN.repr);
     traits.var_name = var_name;
 
-    ParseNode* node = (ParseNode*) malloc(sizeof(*node));
+    ParseNode* node = malloc_node(arena);
     node->start_line = LET_TOKEN.line;
     node->start_col = LET_TOKEN.col;
     node->end_line = continuation->end_line;
@@ -448,10 +452,10 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
  * 
  * @warning Will terminate the program if a non-literal token is found
  */
-ParseNode* parse_literal(Token token, SymbolTable* symbols) {
+ParseNode* parse_literal(Token token, SymbolTable* symbols, ParseArena* arena) {
     // Initialise and populate a node to represent the literal
     ParseType type = { -1, NULL, NULL, NULL, token.line, token.col, token.line, token.col + token.length };
-    ParseNode* node = (ParseNode*) malloc(sizeof(ParseNode));
+    ParseNode* node = malloc_node(arena);
     node->type = type;
     node->start_line = token.line;
     node->end_line = token.line;
@@ -475,7 +479,7 @@ ParseNode* parse_literal(Token token, SymbolTable* symbols) {
         }
 
         const size_t ID_LEN = strlen(token.repr) + 1;
-        node->traits.identifier = malloc(ID_LEN);
+        node->traits.identifier = alloc_arena(arena, ID_LEN);
         memcpy(node->traits.identifier, token.repr, ID_LEN);
         node->type = symbol->type;
 
@@ -524,7 +528,7 @@ ParserOperation get_parser_op(Token token) {
  * @param rhs The expression of the right argument of the operation
  * @return ParseNode* ParseNode* The resulting node
  */
-ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs) {
+ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs, ParseArena* arena) {
     ParseTraits traits;
     traits.binary_left = lhs;
     traits.binary_right = rhs;
@@ -563,7 +567,7 @@ ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs
         break;
     }
 
-    ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
+    ParseNode* new_node = malloc_node(arena);
     new_node->node_type = BINARY_OP_N;
     new_node->type = node_type;
     new_node->start_line = lhs->start_line;
@@ -586,7 +590,7 @@ ParseNode* new_binary_op_node(ParserOperation op, ParseNode* lhs, ParseNode* rhs
  * @todo Maybe merge the `t` and `arg` params and handle them inside the function?
  * @todo Make sure only numeric types go here
  */
-ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
+ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg, ParseArena* arena) {
     ParseTraits traits;
     traits.unary_arg = arg;
     traits.unary_op = op;
@@ -595,7 +599,7 @@ ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
     if (op == NOT_PO)
         type.base = INTEGER_T;
 
-    ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
+    ParseNode* new_node = malloc_node(arena);
     new_node->node_type = UNARY_OP_N;
     new_node->type = type;
     new_node->start_line = t.line;
@@ -614,31 +618,37 @@ ParseNode* new_unary_op_node(Token t, ParserOperation op, ParseNode* arg) {
  * @param t The original if token used to locate this node
  * @return ParseNode* 
  */
-ParseNode* parse_conditional(TokenList* tokens, Token t, SymbolTable* symbols) {
-    ParseNode* condition = parse_expr(symbols, tokens, 0);
+ParseNode* parse_conditional(TokenList* tokens, Token t, SymbolTable* symbols, ParseArena* arena) {
+    ParseNode* condition = parse_expr(symbols, arena, tokens, 0);
     if (condition->type.base != INTEGER_T && condition->type.base != REAL_T) {
-        fprintf(stderr, "Condition is not an integer at line %llu, col %llu!", condition->start_line, condition->start_col);
+        fprintf(stderr, 
+            "Condition is not an integer at line %llu, col %llu!", 
+            condition->start_line, condition->start_col
+        );
         exit(-1);
     }
 
     Token next = pop_token(tokens);
     assert_token_type(next, THEN_KEYWORD);
-    ParseNode* true_branch = parse_expr(symbols, tokens, 0);
+    ParseNode* true_branch = parse_expr(symbols, arena, tokens, 0);
 
     next = pop_token(tokens);
     assert_token_type(next, ELSE_KEYWORD);
-    ParseNode* false_branch = parse_expr(symbols, tokens, 0);
+    ParseNode* false_branch = parse_expr(symbols, arena, tokens, 0);
 
     ParseTraits traits;
     traits.condition = condition;
     traits.true_value = true_branch;
     traits.false_value = false_branch;
     if (!assert_type_eq(true_branch->type, false_branch->type)) {
-        fprintf(stderr, "Condition branches must have the same type %llu, col %llu!", condition->start_line, condition->start_col);
+        fprintf(stderr, 
+            "Condition branches must have the same type %llu, col %llu!", 
+            condition->start_line, condition->start_col
+        );
         exit(-1);
     }
 
-    ParseNode* new_node = (ParseNode*) malloc(sizeof(ParseNode));
+    ParseNode* new_node = malloc_node(arena);
     new_node->node_type = CONDITIONAL_N;
     new_node->type = true_branch->type;
     new_node->start_line = t.line;
@@ -679,10 +689,13 @@ bool is_application_arg(Token token) {
  * @param rhs The right side argument, can be any type provided it is the correct type for the parameter
  * @return ParseNode* 
  */
-ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
+ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs, ParseArena* arena) {
     // Check that the left side is a function
     if (lhs->type.base != FUNCTION_T) {
-        fprintf(stderr, "Cannot apply a non-function expression at line %llu, col %llu!\n", lhs->start_line, lhs->start_col);
+        fprintf(stderr, 
+            "Cannot apply a non-function expression at line %llu, col %llu!\n", 
+            lhs->start_line, lhs->start_col
+        );
         exit(-1);
     }
 
@@ -694,12 +707,11 @@ ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
             get_type_str(rhs->type),
             lhs->start_line, lhs->start_col
         );
-
         exit(-1);
     }
     
     // Initialise and populate the parse node
-    ParseNode* node = malloc(sizeof(*node));
+    ParseNode* node = malloc_node(arena);
     if (node == NULL) {
         fprintf(stderr, "Could not allocate parse node at line %llu, col %llu\n", lhs->start_line, lhs->start_col);
         exit(-1);
@@ -729,25 +741,25 @@ ParseNode* new_application_node(ParseNode* lhs, ParseNode* rhs) {
  * 
  * @warning Will crash the program if an invalid expression is found
  */
-ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp) {
+ParseNode* parse_expr(SymbolTable* symbols, ParseArena* arena, TokenList* tokens, uint16_t min_bp) {
     Token next = pop_token(tokens);
 
     // Handle the special cases of prefix operators and parentheses
     ParseNode* lhs;
     if (next.token_type == OPEN_BRACKET) {
-        lhs = parse_expr(symbols, tokens, 0);
+        lhs = parse_expr(symbols, arena, tokens, 0);
         next = pop_token(tokens);
         assert_token_type(next, CLOSE_BRACKET);
     } else if (next.token_type == NOT_KEYWORD || next.token_type == MINUS || next.token_type == PLUS) {
         int op = get_parser_op(next);
-        lhs = parse_expr(symbols, tokens, binding_table[op].right);
-        lhs = new_unary_op_node(next, op, lhs);
+        lhs = parse_expr(symbols, arena, tokens, binding_table[op].right);
+        lhs = new_unary_op_node(next, op, lhs, arena);
     } else if (next.token_type == IF_KEYWORD) {
-        lhs = parse_conditional(tokens, next, symbols);
+        lhs = parse_conditional(tokens, next, symbols, arena);
     } else if (next.token_type == LET_KEYWORD) {
-        lhs = parse_assignment(symbols, tokens, next);
+        lhs = parse_assignment(symbols, arena, tokens, next);
     } else {
-        lhs = parse_literal(next, symbols);
+        lhs = parse_literal(next, symbols, arena);
     }
 
     // Run the main body of the pratt parser
@@ -758,8 +770,8 @@ ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp) 
             if (binding_table[APPLY_PO].left < min_bp)
                 break;
 
-            ParseNode* rhs = parse_expr(symbols, tokens, binding_table[APPLY_PO].right);
-            lhs = new_application_node(lhs, rhs);
+            ParseNode* rhs = parse_expr(symbols, arena, tokens, binding_table[APPLY_PO].right);
+            lhs = new_application_node(lhs, rhs, arena);
             continue;
         }
 
@@ -773,8 +785,8 @@ ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp) 
         else
             pop_token(tokens);
 
-        ParseNode* rhs = parse_expr(symbols, tokens, bp.right);
-        lhs = new_binary_op_node(op, lhs, rhs);
+        ParseNode* rhs = parse_expr(symbols, arena, tokens, bp.right);
+        lhs = new_binary_op_node(op, lhs, rhs, arena);
     }
 
     return lhs;
@@ -786,7 +798,7 @@ ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp) 
  * @param tokens The list of tokens to parse which is modified as a side-effect.
  * @return ParseNode* The root node of the produced parse tree.
  */
-ParseNode* parse(TokenList* tokens, SymbolTable* symbols) {
+ParseNode* parse(TokenList* tokens, SymbolTable* symbols, ParseArena* arena) {
     const Token NEXT_TOKEN = peek_token(*tokens, 1);
     switch (NEXT_TOKEN.token_type) {
         case LET_KEYWORD:
@@ -798,7 +810,7 @@ ParseNode* parse(TokenList* tokens, SymbolTable* symbols) {
         case IF_KEYWORD:
         case MINUS:
         case PLUS:
-            return parse_expr(symbols, tokens, 0);
+            return parse_expr(symbols, arena, tokens, 0);
         
         default:
             fprintf(

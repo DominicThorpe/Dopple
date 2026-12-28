@@ -61,9 +61,10 @@ void test_parser(const char* name, char src[], const ExpectedNode expected[], si
 
     if (pid == 0) {
         SymbolTable* symbols = init_symbol_table(-1);
+        ParseArena* arena = init_arena(0);
 
         TokenList* tokens = tokenise_string(src);
-        ParseNode* tree = parse(tokens, symbols);
+        ParseNode* tree = parse(tokens, symbols, arena);
 
         if (tokens->pos != tokens->length - 1) {
             fprintf(stderr, "Expected EOF, got %d\n", tokens->elems[tokens->length].token_type);
@@ -81,6 +82,8 @@ void test_parser(const char* name, char src[], const ExpectedNode expected[], si
 
         size_t pos = 0;
         bool success = compare_tree(tree, expected, n, &pos) && pos == n;
+
+        free_arena(arena);
         exit(success ? EXIT_SUCCESS : 2);
     }
 

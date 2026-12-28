@@ -138,8 +138,8 @@ struct ParseArena {
     ParseArena* next;
 };
 
-ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp);
-ParseNode* parse(TokenList* tokens, SymbolTable* symbols);
+ParseNode* parse_expr(SymbolTable* symbols, ParseArena* arena, TokenList* tokens, uint16_t min_bp);
+ParseNode* parse(TokenList* tokens, SymbolTable* symbols, ParseArena* arena);
 void print_parse_tree(ParseNode tree, size_t depth);
 
 ParseArena* init_arena(size_t size);

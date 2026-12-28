@@ -12,7 +12,8 @@ void test_interpreter(const char* name, char* program, Value expected, Results* 
     SymbolTable* symbols = init_symbol_table(-1);
     TokenList* tokens = tokenise_string(program);
 
-    ParseNode* node = parse(tokens, symbols);
+    ParseArena* arena = init_arena(0);
+    ParseNode* node = parse(tokens, symbols, arena);
     clear_table(symbols);
 
     symbols = init_symbol_table(-1);
@@ -59,6 +60,7 @@ void test_interpreter(const char* name, char* program, Value expected, Results* 
     }
 
     // Final cleanup
+    free_arena(arena);
     clear_table(symbols);
 
     for (size_t i = 0; i < tokens->length; i++)
