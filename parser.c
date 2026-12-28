@@ -180,8 +180,10 @@ ParseType* parse_type(TokenList* tokens) {
     char* param_id = NULL;
     if (next_token.token_type == IDENTIFIER) {
         next_token = pop_token(tokens);
-        if (strcmp(next_token.repr, "_") != 0)
-            param_id = next_token.repr;
+        if (strcmp(next_token.repr, "_") != 0) {
+            param_id = calloc(strlen(next_token.repr) + 1, sizeof(char));
+            strcpy(param_id, next_token.repr);
+        }
     }
 
     next_token = pop_token(tokens);
@@ -303,10 +305,13 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     remove_symbol(symbols, IDENTIFIER_TOKEN.repr);
 
     ParseTraits traits;
-    traits.var_name = IDENTIFIER_TOKEN.repr;
     traits.assignment_type = signature;
     traits.assignment_expr = expression;
     traits.assignment_cont = continuation;
+
+    char* var_name = calloc(strlen(IDENTIFIER_TOKEN.repr) + 1, sizeof(char));
+    strcpy(var_name, IDENTIFIER_TOKEN.repr);
+    traits.var_name = var_name;
 
     ParseNode* node = (ParseNode*) malloc(sizeof(*node));
     node->start_line = LET_TOKEN.line;

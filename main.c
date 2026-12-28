@@ -30,7 +30,7 @@ int main(int argc, char *argv[]) {
     }
 
     print_parse_tree(*node, 0);
-
+    free_tokens(tokens);
     printf("Finished parsing\n");
 
     clear_table(symbols);

@@ -476,3 +476,11 @@ TokenList* tokenise_string(const char* str) {
     const char* cursor = str;
     return tokenise(&cursor, read_string);
 }
+
+void free_tokens(TokenList* tokens) {
+    for (size_t i = 0; i < tokens->length; i++)
+        free(tokens->elems[i].repr);
+    
+    free(tokens->elems);
+    free(tokens);
+}

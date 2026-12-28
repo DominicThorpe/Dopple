@@ -82,5 +82,6 @@ Token new_token(uint32_t line, uint32_t col, char* repr, TokenType t);
 void print_tokens(TokenList tokens);
 TokenList* tokenise_file(void* file);
 TokenList* tokenise_string(const char* str);
+void free_tokens(TokenList* tokens);
 
 #endif
