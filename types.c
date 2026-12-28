@@ -206,10 +206,16 @@ bool assert_type_eq(ParseType l, ParseType r) {
     if (l.base != r.base)
         return false;
 
-    if (l.child != NULL && r.child != NULL && !assert_type_eq(*l.child, *r.child))
+    if ((l.param_type != NULL) != (r.param_type != NULL))
         return false;
 
-    if (l.param_type != NULL && r.param_type != NULL && !assert_type_eq(*l.param_type, *r.param_type))
+    if ((l.child == NULL) != (r.child == NULL))
+        return false;
+
+    if (l.param_type != NULL && !assert_type_eq(*l.param_type, *r.param_type))
+        return false;
+
+    if (l.child != NULL && !assert_type_eq(*l.child, *r.child))
         return false;
 
     return true;
@@ -249,23 +255,13 @@ void clear_table(SymbolTable* symbols) {
 SymbolTable* copy_symbols(const SymbolTable* source) {
     // Create the shallow copy of the symbols table
     SymbolTable* copy = init_symbol_table(source->buffer_size);
-    *copy = *source;
-    copy->symbols = calloc(source->buffer_size, sizeof(SymbolTableRow));
-    if (copy->symbols == NULL)
-        exit(EXIT_FAILURE);
+    copy->length = source->length;
 
     // Copy the symbols one by one into the new table
     for (size_t i = 0; i < source->length; i++) {
         copy->symbols[i] = source->symbols[i];
-
-        const char* name = source->symbols[i].symbol_name;
-        if (name != NULL) {
-            copy->symbols[i].symbol_name = malloc(strlen(name) + 1);
-            if (copy->symbols[i].symbol_name == NULL)
-                exit(EXIT_FAILURE);
-
-            strcpy(copy->symbols[i].symbol_name, name);
-        }
+        if (source->symbols[i].symbol_name != NULL)
+            copy->symbols[i].symbol_name = copy_string(source->symbols[i].symbol_name);
     }
 
     return copy;

@@ -223,7 +223,7 @@ ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token 
     ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN, symbols);
     remove_symbol(symbols, signature->param_name);
 
-    if (!assert_type_eq(*signature->child, child_node->type) && !assert_type_eq(*signature, child_node->type)) {
+    if (!assert_type_eq(*signature->child, child_node->type)) {
         fprintf(stderr, "Function does not return the correct type on line %d, col %d\n", LET_TOKEN.line, LET_TOKEN.col);
         exit(-1);
     }
@@ -277,7 +277,7 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     // can be defined in terms of themselves, but not variables, when the variable is added to the table
     // after parsing
     ParseNode* expression;
-    if (signature->base == FUNCTION_T || signature->param_name == NULL) {
+    if (signature->base == FUNCTION_T && signature->param_name != NULL) {
         add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
         expression = parse_func_expr(tokens, signature, LET_TOKEN, symbols);
     }

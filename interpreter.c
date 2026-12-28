@@ -14,14 +14,13 @@
  * @param body The body of the function being represented. 
  * @return Value 
  */
-Value new_func_val(ParseNode* body) {
+Value new_func_val(ParseNode* body, SymbolTable* environment) {
     Func_V value;
     value.body = body;
-    value.environment = malloc(sizeof(SymbolTable));
-    memcpy(value.environment, &symbolTable, sizeof(SymbolTable));
+    value.environment = copy_symbols(environment);
 
     return (Value) { \
-        .state = (ValueState) { .func_v = value, },
+        .state = (ValueState) { .func_v = value },
         .type = FUNC_V
     };
 }
@@ -72,14 +71,17 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right,
             }
 
             ParseNode* func = left_val.state.func_v.body;
-            SymbolTable* local = copy_symbols(func->traits.symbols);
+            SymbolTable* local = copy_symbols(left_val.state.func_v.environment);
             Value* argument = malloc(sizeof(Value));
             if (argument == NULL)
                 exit(EXIT_FAILURE);
 
             *argument = right_val;
             add_symbol(local, right->start_line, right->start_col, right->type, func->traits.param_name, argument);
-            return interpret(func->traits.func_body, local);
+            Value value = interpret(func->traits.func_body, local);
+            
+            clear_table(local);
+            return value;
 
         default: 
             fprintf(stderr, "Operator %d not yet implemented or is not a binary operator!", op);
@@ -127,15 +129,7 @@ Value interpret(ParseNode* node, SymbolTable* symbols) {
     switch (node->node_type) {
         case INTEGER_N: return INT_V(node->traits.int_atom);
         case FLOAT_N: return REAL_V(node->traits.real_atom);
-
-        case FUNCTION_N:
-            ParseNode* func = malloc(sizeof(ParseNode));
-            if (func == NULL)
-                exit(EXIT_FAILURE);
-
-            *func = *node;
-            func->traits.symbols = copy_symbols(symbols);
-            return (Value) { .type = FUNC_V, .state.func_v.body = func };
+        case FUNCTION_N: return new_func_val(node, symbols);
 
         case IDENTIFIER_N: {
             SymbolTableRow* symbol = get_symbol(symbols, node->traits.identifier);
