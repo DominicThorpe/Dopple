@@ -173,12 +173,16 @@ ParseType* parse_type(TokenList* tokens) {
     
     // This is not a function signature
     next_token = peek_token(*tokens, 1);
-    if (next_token.token_type != IDENTIFIER)
+    if (next_token.token_type != IDENTIFIER && next_token.token_type != RIGHT_ARROW)
         return base_type;
 
-    next_token = pop_token(tokens);
-    assert_token_type(next_token, IDENTIFIER);
-    char* param_id = next_token.repr;
+    // Process optional parameter name, '_' counts as a void name
+    char* param_id = NULL;
+    if (next_token.token_type == IDENTIFIER) {
+        next_token = pop_token(tokens);
+        if (strcmp(next_token.repr, "_") != 0)
+            param_id = next_token.repr;
+    }
 
     next_token = pop_token(tokens);
     assert_token_type(next_token, RIGHT_ARROW);
@@ -212,14 +216,14 @@ ParseType* parse_type(TokenList* tokens) {
  */
 ParseNode* parse_func_expr(TokenList* tokens, ParseType* signature, const Token LET_TOKEN, SymbolTable* symbols) {
     // Add symbol to symbol table externally
-    if (signature->base != FUNCTION_T)
+    if (signature->base != FUNCTION_T || signature->param_name == NULL)
         return parse(tokens, symbols);
 
     add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature->param_type, signature->param_name, NULL);
     ParseNode* child_node = parse_func_expr(tokens, signature->child, LET_TOKEN, symbols);
     remove_symbol(symbols, signature->param_name);
 
-    if (!assert_type_eq(*signature->child, child_node->type)) {
+    if (!assert_type_eq(*signature->child, child_node->type) && !assert_type_eq(*signature, child_node->type)) {
         fprintf(stderr, "Function does not return the correct type on line %d, col %d\n", LET_TOKEN.line, LET_TOKEN.col);
         exit(-1);
     }
@@ -273,7 +277,7 @@ ParseNode* parse_assignment(SymbolTable* symbols, TokenList* tokens, const Token
     // can be defined in terms of themselves, but not variables, when the variable is added to the table
     // after parsing
     ParseNode* expression;
-    if (signature->base == FUNCTION_T) {
+    if (signature->base == FUNCTION_T || signature->param_name == NULL) {
         add_symbol(symbols, LET_TOKEN.line, LET_TOKEN.col, *signature, IDENTIFIER_TOKEN.repr, NULL);
         expression = parse_func_expr(tokens, signature, LET_TOKEN, symbols);
     }
