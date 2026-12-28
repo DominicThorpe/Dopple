@@ -42,7 +42,16 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right,
         case ADD_PO: return NUM_OP(left_val, right_val, +);
         case SUB_PO: return NUM_OP(left_val, right_val, -);
         case MUL_PO: return NUM_OP(left_val, right_val, *);
-        case DIV_PO: return NUM_OP(left_val, right_val, /);
+        case DIV_PO:
+            if (right_val.state.int_v == 0 && right_val.state.real_v == 0) {
+                fprintf(stderr, 
+                    "Cannot divide by 0 at line %llu, col %llu!\n", 
+                    left->start_line, left->start_col
+                );
+                exit(EXIT_FAILURE);
+            }
+
+            return NUM_OP(left_val, right_val, /);
 
         case AND_PO: return CMP_OP(left_val, right_val, &&);
         case OR_PO: return CMP_OP(left_val, right_val, ||);
@@ -53,9 +62,18 @@ Value interpret_binary_op(ParserOperation op, ParseNode* left, ParseNode* right,
         case GT_PO: return CMP_OP(left_val, right_val, >);
         case LT_PO: return CMP_OP(left_val, right_val, <);
 
-        case MOD_PO: return left_val.type == INT_V ? 
-            (Value) { INT_V, { .int_v = left_val.state.int_v % right_val.state.int_v } } :
-            (Value) { REAL_V, { .real_v = fmod(left_val.state.real_v, right_val.state.real_v) } };
+        case MOD_PO: 
+            if (right_val.state.int_v == 0 && right_val.state.real_v == 0) {
+                fprintf(stderr, 
+                    "Cannot modulo by 0 at line %llu, col %llu!\n", 
+                    left->start_line, left->start_col
+                );
+                exit(EXIT_FAILURE);
+            }
+
+            return left_val.type == INT_V ? 
+                (Value) { INT_V, { .int_v = left_val.state.int_v % right_val.state.int_v } } :
+                (Value) { REAL_V, { .real_v = fmod(left_val.state.real_v, right_val.state.real_v) } };
 
         case POWER_PO: return left_val.type == INT_V ? 
             (Value) { INT_V, { .int_v = powl(left_val.state.int_v, right_val.state.int_v) } } :
@@ -105,8 +123,8 @@ Value interpret_unary_op(ParserOperation op, ParseNode* arg, SymbolTable* symbol
             (Value){ INT_V, { .int_v = ((arg_value).state.real_v > 0) ? 0 : 1 } };
 
         case ADD_PO: return arg_value.type == INT_V ?
-            (Value){ INT_V, { .int_v = llabs((arg_value).state.int_v) } } :
-            (Value){ REAL_V, { .real_v = fabs((arg_value).state.real_v) } };
+            (Value){ INT_V, { .int_v = +(arg_value).state.int_v } } :
+            (Value){ REAL_V, { .real_v = +(arg_value).state.real_v } };
 
         case SUB_PO: return arg_value.type == INT_V ?
             (Value){ INT_V, { .int_v = (-(arg_value).state.int_v) } } :
