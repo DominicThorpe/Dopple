@@ -44,8 +44,10 @@ void test_interpreter(const char* name, char* program, Value expected, Results* 
     } else {
         printf("[%s]" RED " FAIL" RESET "\n", name);
 
-        if (result.type != expected.type)
+        if (result.type != expected.type) {
             printf("    Expected type %d, got %d\n", expected.type, result.type);
+            print_parse_tree(*result.state.func_v.body, 0);
+        }
         else if (expected.type == INT_V)
             printf("    Expected %d, got %d\n", expected.state.int_v, result.state.int_v);
         else if (expected.type == REAL_V)
@@ -335,51 +337,51 @@ void run_interpreter_tests(Results* results) {
 
     test_interpreter("Named partial application",
         "let f :: int a -> int b -> int = a + b . "
-        "let g :: int _ -> int = f 10 . g 5",
+        "let g :: int -> int = f 10 . g 5",
         INT_V(15), results
     );
 
     test_interpreter("Independent partial applications",
         "let f :: int a -> int b -> int = a + b . "
-        "let g :: int _ -> int = f 10 . "
-        "let h :: int _ -> int = f 20 . g 5 - h 5",
+        "let g :: int -> int = f 10 . "
+        "let h :: int -> int = f 20 . g 5 - h 5",
         INT_V(-10), results
     );
 
     test_interpreter("Repeated partial application",
         "let f :: int a -> int b -> int = a * b . "
-        "let g :: int _ -> int = f 5 . g 2 + g 3",
+        "let g :: int -> int = f 5 . g 2 + g 3",
         INT_V(25), results
     );
 
     test_interpreter("Successive partial applications",
         "let f :: int a -> int b -> int c -> int = a + b + c . "
-        "let g :: int _ -> int _ -> int = f 10 . "
-        "let h :: int _ -> int = g 20 . h 30",
+        "let g :: int -> int -> int = f 10 . "
+        "let h :: int -> int = g 20 . h 30",
         INT_V(60), results
     );
 
     test_interpreter("Multiple arguments partially applied",
         "let f :: int a -> int b -> int c -> int = a * b + c . "
-        "let g :: int _ -> int = f 5 3 . g 2",
+        "let g :: int -> int = f 5 3 . g 2",
         INT_V(17), results
     );
 
     test_interpreter("Real partial application",
         "let f :: real a -> real b -> real = a * b . "
-        "let g :: real _ -> real = f 2.5 . g 4.0",
+        "let g :: real -> real = f 2.5 . g 4.0",
         REAL_V(10.0), results
     );
 
     test_interpreter("Mixed type partial application",
         "let f :: int a -> real b -> real = if a > 0 then b else 0.0 . "
-        "let g :: real _ -> real = f 5 . g 2.5",
+        "let g :: real -> real = f 5 . g 2.5",
         REAL_V(2.5), results
     );
 
     test_interpreter("Expression partial application",
         "let f :: int a -> int b -> int = a * b . "
-        "let g :: int _ -> int = f (2 + 3) . g 4",
+        "let g :: int -> int = f (2 + 3) . g 4",
         INT_V(20), results
     );
 
@@ -387,27 +389,27 @@ void run_interpreter_tests(Results* results) {
 
     test_interpreter("Function alias",
         "let f :: int x -> int = x * x . "
-        "let g :: int _ -> int = f . g 5",
+        "let g :: int -> int = f . g 5",
         INT_V(25), results
     );
 
     test_interpreter("Curried function alias",
         "let f :: int a -> int b -> int = a + b . "
-        "let g :: int _ -> int _ -> int = f . g 5 3",
+        "let g :: int -> int -> int = f . g 5 3",
         INT_V(8), results
     );
 
     test_interpreter("Partial application alias",
         "let f :: int a -> int b -> int = a + b . "
-        "let g :: int _ -> int = f 10 . "
-        "let h :: int _ -> int = g . h 5",
+        "let g :: int -> int = f 10 . "
+        "let h :: int -> int = g . h 5",
         INT_V(15), results
     );
 
     test_interpreter("Multiple function aliases",
         "let f :: int x -> int = x + 1 . "
-        "let g :: int _ -> int = f . "
-        "let h :: int _ -> int = g . h 10",
+        "let g :: int -> int = f . "
+        "let h :: int -> int = g . h 10",
         INT_V(11), results
     );
 
@@ -415,36 +417,36 @@ void run_interpreter_tests(Results* results) {
 
     test_interpreter("Returned closure",
         "let add :: int a -> int b -> int = a + b . "
-        "let make_adder :: int x -> int _ -> int = add x . "
-        "let g :: int _ -> int = make_adder 10 . g 5",
+        "let make_adder :: int x -> int -> int = add x . "
+        "let g :: int -> int = make_adder 10 . g 5",
         INT_V(15), results
     );
 
     test_interpreter("Direct application of returned closure",
         "let add :: int a -> int b -> int = a + b . "
-        "let make_adder :: int x -> int _ -> int = add x . "
+        "let make_adder :: int x -> int -> int = add x . "
         "make_adder 10 5",
         INT_V(15), results
     );
 
     test_interpreter("Independent returned closures",
         "let add :: int a -> int b -> int = a + b . "
-        "let make_adder :: int x -> int _ -> int = add x . "
-        "let g :: int _ -> int = make_adder 10 . "
-        "let h :: int _ -> int = make_adder 20 . g 1 - h 1",
+        "let make_adder :: int x -> int -> int = add x . "
+        "let g :: int -> int = make_adder 10 . "
+        "let h :: int -> int = make_adder 20 . g 1 - h 1",
         INT_V(-10), results
     );
 
     test_interpreter("Conditional function selection",
         "let f :: int x -> int = x + 1 . "
         "let g :: int x -> int = x * 2 . "
-        "let h :: int _ -> int = if 1 then f else g . h 5",
+        "let h :: int -> int = if 1 then f else g . h 5",
         INT_V(6), results
     );
 
     test_interpreter("Conditional partial application",
         "let f :: int a -> int b -> int = a + b . "
-        "let g :: int _ -> int = if 0 then f 10 else f 20 . g 5",
+        "let g :: int -> int = if 0 then f 10 else f 20 . g 5",
         INT_V(25), results
     );
 
@@ -453,20 +455,20 @@ void run_interpreter_tests(Results* results) {
     test_interpreter("Partial application with captured variable",
         "let x :: int = 5 . "
         "let f :: int a -> int b -> int = x + a + b . "
-        "let g :: int _ -> int = f 10 . g 3",
+        "let g :: int -> int = f 10 . g 3",
         INT_V(18), results
     );
 
     test_interpreter("Partial application with variable shadowing",
         "let x :: int = 5 . "
         "let f :: int a -> int b -> int = x + a + b . "
-        "let g :: int _ -> int = f 10 . "
+        "let g :: int -> int = f 10 . "
         "let x :: int = 100 . g 3",
         INT_V(18), results
     );
 
     test_interpreter("Partial application escaping local scope",
-        "let g :: int _ -> int = "
+        "let g :: int -> int = "
         "(let f :: int a -> int b -> int = a + b . f 10) . "
         "g 5",
         INT_V(15), results
@@ -474,7 +476,7 @@ void run_interpreter_tests(Results* results) {
 
     test_interpreter("Function alias shadowing",
         "let f :: int x -> int = x + 1 . "
-        "let g :: int _ -> int = f . "
+        "let g :: int -> int = f . "
         "let f :: int x -> int = x + 100 . g 5",
         INT_V(6), results
     );
@@ -484,21 +486,21 @@ void run_interpreter_tests(Results* results) {
     test_interpreter("Partially applied recursive function",
         "let sum :: int n -> int acc -> int = "
         "if n == 0 then acc else sum (n - 1) (acc + n) . "
-        "let g :: int _ -> int = sum 10 . g 5",
+        "let g :: int -> int = sum 10 . g 5",
         INT_V(60), results
     );
 
     test_interpreter("Recursive function alias",
         "let fact :: int n -> int = "
         "if n == 0 then 1 else n * fact (n - 1) . "
-        "let g :: int _ -> int = fact . g 5",
+        "let g :: int -> int = fact . g 5",
         INT_V(120), results
     );
 
     test_interpreter("Partially applied Euclidean algorithm",
         "let gcd :: int a -> int b -> int = "
         "if b == 0 then a else gcd b (a % b) . "
-        "let g :: int _ -> int = gcd 48 . g 18",
+        "let g :: int -> int = gcd 48 . g 18",
         INT_V(6), results
     );
 }

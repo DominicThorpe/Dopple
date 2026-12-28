@@ -291,4 +291,107 @@ void run_parser_tests(Results* results) {
     TEST_INVALID("Local variable escaping scope", "let f :: int n -> int = let local :: int = n . local . local");
     TEST_INVALID("Recursive variable declaration", "let x :: int = x + 1 . x");
     TEST_INVALID("Forward reference", "let x :: int = y . let y :: int = 5 . x");
+
+    // Function-valued declarations
+
+    TEST_PARSER("Named partial application",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: int _ -> int = f 10 . g 5",
+        LET("f"), FUNC("a"), FUNC("b"), BIN(ADD_PO), ID("a"), ID("b"),
+        LET("g"), APPLY, ID("f"), INT(10),
+        APPLY, ID("g"), INT(5)
+    );
+
+    TEST_PARSER("Function alias",
+        "let f :: int x -> int = x . "
+        "let g :: int _ -> int = f . g 5",
+        LET("f"), FUNC("x"), ID("x"),
+        LET("g"), ID("f"),
+        APPLY, ID("g"), INT(5)
+    );
+
+    TEST_PARSER("Successive partial applications",
+        "let f :: int a -> int b -> int c -> int = a + b + c . "
+        "let g :: int _ -> int _ -> int = f 10 . "
+        "let h :: int _ -> int = g 20 . h 30",
+        LET("f"), FUNC("a"), FUNC("b"), FUNC("c"),
+        BIN(ADD_PO), BIN(ADD_PO), ID("a"), ID("b"), ID("c"),
+        LET("g"), APPLY, ID("f"), INT(10),
+        LET("h"), APPLY, ID("g"), INT(20),
+        APPLY, ID("h"), INT(30)
+    );
+
+    TEST_PARSER("Function returning a closure",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: int x -> int _ -> int = f x . g 2 3",
+        LET("f"), FUNC("a"), FUNC("b"), BIN(ADD_PO), ID("a"), ID("b"),
+        LET("g"), FUNC("x"), APPLY, ID("f"), ID("x"),
+        APPLY, APPLY, ID("g"), INT(2), INT(3)
+    );
+
+    TEST_PARSER("Conditional function selection",
+        "let f :: int x -> int = x . "
+        "let g :: int x -> int = x + 1 . "
+        "let h :: int _ -> int = if 1 then f else g . h 5",
+        LET("f"), FUNC("x"), ID("x"),
+        LET("g"), FUNC("x"), BIN(ADD_PO), ID("x"), INT(1),
+        LET("h"), IF, INT(1), ID("f"), ID("g"),
+        APPLY, ID("h"), INT(5)
+    );
+
+    // Invalid function-valued declarations
+
+    TEST_INVALID("Non-function assigned to function",
+        "let f :: int _ -> int = 5 . f 2"
+    );
+
+    TEST_INVALID("Function assigned to non-function",
+        "let f :: int x -> int = x . "
+        "let g :: int = f . g"
+    );
+
+    TEST_INVALID("Incorrect partial parameter type",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: real _ -> int = f 10 . g 5.0"
+    );
+
+    TEST_INVALID("Incorrect partial return type",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: int _ -> real = f 10 . g 5"
+    );
+
+    TEST_INVALID("Incorrect partial arity",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: int _ -> int _ -> int = f 10 . g 2 3"
+    );
+
+    TEST_INVALID("Fully applied function assigned to function",
+        "let f :: int x -> int = x . "
+        "let g :: int _ -> int = f 5 . g 2"
+    );
+
+    TEST_INVALID("Incorrect argument to partial application",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: int _ -> int = f 2.5 . g 5"
+    );
+
+    TEST_INVALID("Incorrect argument to partial closure",
+        "let f :: int a -> int b -> int = a + b . "
+        "let g :: int _ -> int = f 10 . g 2.5"
+    );
+
+    TEST_INVALID("Recursive function alias without existing binding",
+        "let f :: int _ -> int = f . f 5"
+    );
+
+    TEST_INVALID("Partial application escaping scope",
+        "(let f :: int a -> int b -> int = a + b . "
+        "let g :: int _ -> int = f 10 . g 5) + g 5"
+    );
+
+    TEST_INVALID("Incompatible conditional function types",
+        "let f :: int x -> int = x . "
+        "let g :: real x -> real = x . "
+        "let h :: int _ -> int = if 1 then f else g . h 5"
+    );
 }
