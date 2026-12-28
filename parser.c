@@ -37,6 +37,109 @@ static const struct binding_powers binding_table[20] = {
     [CONDITIONAL_PO] = {-1, 17}
 };
 
+/**
+ * @brief Aligns the given pointer so that it works with the given memory alignment boundaries.
+ *  
+ * @param ptr The pointer to align
+ * @param alignment The alignment to align with
+ * @return uintptr_t 
+ */
+uintptr_t align_forward(uintptr_t ptr, size_t alignment) {
+    uintptr_t p, a, modulo;
+    if (!is_power_of_two(alignment))
+        return 0;
+
+    p = ptr;
+    a = (uintptr_t)alignment;
+    modulo = p & (a - 1);
+
+    if (modulo)
+        p += a - modulo;
+
+    return p;
+}
+
+/**
+ * @brief Initialises an arena in which to store allocated memory dedicated to the parse tree.
+ * 
+ * @param size The size (in bytes) of the memory to allocate, defaults to PARSE_ARENA_DEFAULT_SIZE
+ * if 0
+ * @return ParseArena* 
+ */
+ParseArena* init_arena(size_t size) {
+    if (size == 0)
+        size = PARSE_ARENA_DEFAULT_SIZE;
+
+    ParseArena* arena = malloc(sizeof(ParseArena));
+    if (arena == NULL) {
+        fprintf(stderr, "Could not allocate memory for arena struct.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    arena->arena = malloc(size);
+    if (arena->arena == NULL) {
+        fprintf(stderr, "Could not allocate memory for arena buffer.\n");
+        exit(EXIT_FAILURE);
+    }
+
+    arena->offset = 0;
+    arena->size = size;
+    return arena;
+}
+
+/**
+ * @brief Makes an allocation adjusted for a given alignment
+ * 
+ * @param arena The arena in which to make the allocation
+ * @param size The size of the allocation in bytes
+ * @param alignment The alignment of the allocation
+ * @return void* 
+ */
+void* arena_alloc_aligned(ParseArena* arena, size_t size, size_t alignment) {
+    uintptr_t curr_ptr = (uintptr_t)arena->arena + (uintptr_t)arena->offset;
+    uintptr_t offset = align_forward(curr_ptr, alignment);
+    offset -= (uintptr_t)arena->arena;
+		
+    if (offset + size > arena->size)
+        return 0;
+
+    void* ptr = (uint8_t*) arena->arena + offset;
+    arena->offset = offset + size;
+    return ptr;
+}
+
+/**
+ * @brief Allocates a ParseNode within the given arena and returns a pointer to it, aligned to the
+ * default alignment.
+ * 
+ * @param arena The arena to allocate within
+ * @return ParseNode* 
+ */
+ParseNode* malloc_node(ParseArena* arena) {
+    return (ParseNode*) arena_alloc_aligned(arena, sizeof(ParseNode), DEFAULT_ALIGNMENT);
+}
+
+/**
+ * @brief Allocates memory in an arena of a specified size aligned to the default alignment.
+ * 
+ * @param arena The arena to allocate within
+ * @param size The amount of memory to allocate, in bytes
+ * @return void* 
+ */
+void* alloc_arena(ParseArena* arena, size_t size) {
+    return (ParseNode*) arena_alloc_aligned(arena, size, DEFAULT_ALIGNMENT);
+}
+
+/**
+ * @brief Frees the given arena and all its memory
+ * 
+ * @param arena The arena to free, must not be used hereafter
+ */
+void free_arena(ParseArena* arena) {
+    free(arena->arena);
+    free(arena);
+}
+
 char* get_op_str(ParserOperation op) {
     switch (op) {
         case GT_PO: return ">";

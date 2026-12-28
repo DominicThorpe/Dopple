@@ -23,6 +23,8 @@ int main(int argc, char *argv[]) {
 
     SymbolTable* symbols = init_symbol_table(-1);
     TokenList* tokens = tokenise_file(file);
+
+    ParseArena* arena = init_arena(0);
     ParseNode* node = parse(tokens, symbols);
     if (tokens->pos != tokens->length - 1) {
         fprintf(stderr, "Expected EOF, got %d\n", tokens->elems[tokens->length].token_type);
@@ -44,7 +46,7 @@ int main(int argc, char *argv[]) {
     printf("Finished\n");
 
     fclose(file);
-
+    free_arena(arena);
 
     switch (result.type) {
         case INT_V:

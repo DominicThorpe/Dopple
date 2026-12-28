@@ -6,6 +6,10 @@
 
 #include <stdint.h>
 
+#define is_power_of_two(x) ((x != 0) && ((x & (x - 1)) == 0))
+#define DEFAULT_ALIGNMENT (2 * sizeof(void *))
+#define PARSE_ARENA_DEFAULT_SIZE 1024 * 8
+
 typedef struct ParseNode ParseNode;
 
 /**
@@ -125,8 +129,19 @@ struct ParseNode {
     ParseType type;
 };
 
+typedef struct {
+    size_t size;
+    size_t offset;
+    void* arena;
+} ParseArena;
+
 ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp);
 ParseNode* parse(TokenList* tokens, SymbolTable* symbols);
 void print_parse_tree(ParseNode tree, size_t depth);
+
+ParseArena* init_arena(size_t size);
+ParseNode* malloc_node(ParseArena* arena);
+void* alloc_arena(ParseArena* arena, size_t size);
+void free_arena(ParseArena* arena);
 
 #endif
