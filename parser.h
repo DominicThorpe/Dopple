@@ -11,6 +11,7 @@
 #define PARSE_ARENA_DEFAULT_SIZE 1024 * 8
 
 typedef struct ParseNode ParseNode;
+typedef struct ParseArena ParseArena;
 
 /**
  * @brief The operations available in the parser
@@ -129,11 +130,13 @@ struct ParseNode {
     ParseType type;
 };
 
-typedef struct {
+struct ParseArena {
     size_t size;
     size_t offset;
     void* arena;
-} ParseArena;
+    bool full;
+    ParseArena* next;
+};
 
 ParseNode* parse_expr(SymbolTable* symbols, TokenList* tokens, uint16_t min_bp);
 ParseNode* parse(TokenList* tokens, SymbolTable* symbols);

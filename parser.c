@@ -84,6 +84,8 @@ ParseArena* init_arena(size_t size) {
 
     arena->offset = 0;
     arena->size = size;
+    arena->full = false;
+    arena->next = NULL;
     return arena;
 }
 
@@ -96,12 +98,19 @@ ParseArena* init_arena(size_t size) {
  * @return void* 
  */
 void* arena_alloc_aligned(ParseArena* arena, size_t size, size_t alignment) {
+    if (arena->full)
+        return arena_alloc_aligned(arena->next, size, alignment);
+
     uintptr_t curr_ptr = (uintptr_t)arena->arena + (uintptr_t)arena->offset;
     uintptr_t offset = align_forward(curr_ptr, alignment);
     offset -= (uintptr_t)arena->arena;
-		
-    if (offset + size > arena->size)
-        return 0;
+
+    printf("Offset: %lu\tSize: %lu\n", offset, arena->size);
+    if (offset + size >= arena->size) {
+        arena->next = init_arena(arena->size * 2);
+        arena->full = true;
+        return arena_alloc_aligned(arena->next, size, alignment);
+    }
 
     void* ptr = (uint8_t*) arena->arena + offset;
     arena->offset = offset + size;
@@ -136,6 +145,9 @@ void* alloc_arena(ParseArena* arena, size_t size) {
  * @param arena The arena to free, must not be used hereafter
  */
 void free_arena(ParseArena* arena) {
+    if (arena->next != NULL)
+        free_arena(arena->next);
+
     free(arena->arena);
     free(arena);
 }
